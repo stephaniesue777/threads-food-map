@@ -1,1 +1,5 @@
-{"buildCommand":"python3 scripts/build.py","outputDirectory":"dist","framework":null}
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "framework": "vite"
+}

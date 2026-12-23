@@ -13,8 +13,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
       - run: python3 -m unittest discover -s scripts -v
-      - run: python3 scripts/build.py
+      - run: npm run build
       - run: |
           python3 - <<'PY'
           import json
@@ -22,4 +26,5 @@ jobs:
           data = json.loads(Path('dist/data.json').read_text())
           assert len(data) == len(json.loads(Path('data.json').read_text()))
           assert all(not r.get('photo') or (Path('dist') / r['photo']).is_file() for r in data)
+          assert list(Path('dist/assets').glob('*.js'))
           PY
