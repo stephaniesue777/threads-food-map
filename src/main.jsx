@@ -19,7 +19,14 @@ function RestaurantCard({r,i,city,photoIndex,onFocus}){
     <button ref={photoRef} type="button" className="ph ph-empty" aria-label={(mappable(r)?"在地图上查看":"位置未确认")+" "+r.name} disabled={!mappable(r)} onClick={()=>onFocus(r)}>
       {src?<img src={src} alt={r.name+" 实拍"} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>:<><span className="ini serif">{r.name.slice(0,1)}</span><span className="cu">{category(r)}</span></>}
     </button>
-    <div className="card-main"><h2 className="serif">{r.name}</h2><p className="meta">{meta.map((v,j)=><span key={j}>{v}</span>)}</p><span className="mentions" title={legacy?"历史提及，尚未逐条复核":"已核对的提及"}>{legacy?"历史提及":"提及"} {r.mentions} 次</span>{r.signature&&<p className="sig"><span>招牌</span>{r.signature}</p>}</div>
+    <div className="card-main">
+      <h2 className="serif">{r.name}</h2>
+      <div className="card-meta">
+        <p className="meta">{meta.map((v,j)=><span key={j}>{v}</span>)}</p>
+        <span className="mentions" title={legacy?"历史提及，尚未逐条复核；并非点赞数":"已核对的提及；并非点赞数"}><Icon name="heart"/><span>{legacy?"历史提及":"提及"}</span><strong>{r.mentions}</strong><span>次</span></span>
+      </div>
+      {r.signature&&<p className="sig"><span>招牌</span>{r.signature}</p>}
+    </div>
     <div className="detail">{r.description&&<p ref={descRef} className={'desc'+(open?' open':'')} id={'desc-'+i}>{r.description}</p>}{(open||truncated)&&<button type="button" className="more btn btn-ghost" aria-expanded={open} aria-controls={'desc-'+i} onClick={()=>setOpen(x=>!x)}><span>{open?"收起":"展开"}</span><Icon name="chevron-down"/></button>}</div>
     <RestaurantLinks restaurant={r}/>
   </article>

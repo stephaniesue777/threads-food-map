@@ -9,6 +9,7 @@ export function IconDefs(){return (<svg className="svg-defs" xmlns="http://www.w
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5 4.5 13.2C.4 9.1 3.2 3.9 7.6 4.1c1.7.1 3.2 1 4.4 2.4 1.2-1.4 2.7-2.3 4.4-2.4 4.4-.2 7.2 5 3.1 9.1L12 20.5Z"/></symbol>
   <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l1.5 12H3.5L5 8Z"/><path d="M8.5 9V6a3.5 3.5 0 0 1 7 0v3"/></symbol>
   <symbol id="i-review" viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-8 8 9 9 0 0 1-3-.6L4 21l1.2-4.5a8 8 0 1 1 14.8-5Z"/><path d="m12 7 1.3 2.8 3.1.4-2.2 2.2.5 3.1-2.7-1.5-2.7 1.5.5-3.1-2.2-2.2 3.1-.4L12 7Z"/></symbol>
   <symbol id="i-navigation" viewBox="0 0 24 24"><path d="m3.6 10.1 16.8-6.5-6.5 16.8-3.2-7.9-7.1-2.4Z"/><path d="m10.7 12.5 9.7-8.9"/></symbol>
