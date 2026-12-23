@@ -88,7 +88,7 @@ h1{font-size:35px;line-height:1.18;font-weight:600;letter-spacing:-.02em;margin:
 .card .more.btn{background:transparent;border:0;color:var(--accent);gap:4px;padding:0 4px;font-size:12px;justify-content:flex-start;min-width:44px}
 .card .more .icon{width:13px;height:13px}
 .card .more[aria-expanded=true] .icon{transform:rotate(180deg)}
-.card .links{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;margin-top:3px}
+.card .links{display:flex;flex-wrap:wrap;gap:0 12px;align-items:center;margin-top:3px}
 .card .links .link{margin:0;padding:0;display:inline-flex;align-items:center;min-height:44px;min-width:44px;font-size:13px;color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 .card{scroll-margin-top:185px}
 #map{height:52vh;min-height:300px;max-width:100%;overflow:hidden;isolation:isolate;border-radius:var(--radius-lg);margin-bottom:8px;display:none;background:var(--placeholder)}
@@ -98,6 +98,8 @@ h1{font-size:35px;line-height:1.18;font-weight:600;letter-spacing:-.02em;margin:
 .cluster-dot{display:grid;place-items:center;background:var(--accent);color:var(--surface);border:2px solid var(--surface);border-radius:50%;font:600 13px system-ui;box-shadow:0 2px 6px rgb(0 0 0/.12)}
 .map-pin{display:grid;place-items:center;border:1px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:50%;box-shadow:0 1px 4px rgb(0 0 0/.15)}
 .map-pin .icon{width:18px;height:18px}
+#map .map-links{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:3px;max-width:230px}
+#map .map-links .link{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .empty{padding:60px 0;text-align:center;color:var(--dim)}
 .empty .icon{width:24px;height:24px}
 .empty .t{font-size:17px;color:var(--text);margin:10px 0 4px}
@@ -267,18 +269,63 @@ const enc = encodeURIComponent;
 const areaLabel = value => String(value ?? "").replace(/\s*[·•・]\s*/g," ").trim();
 const icon = name => `<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-${name}"></use></svg>`;
 
+// Use only verified Meituan restaurant POI IDs, never guess matching IDs.
+function meituanLinks(r) {
+  const poi = String(r.meituan_poi_id ?? "");
+  const hasPoi = /^[1-9]\d*$/.test(poi);
+  const area = areaLabel(r.area);
+  const keyword = [r.name, area && !r.name.includes(area) ? area : "", r.city].filter(Boolean).join(" ");
+  const app = hasPoi
+    ? "imeituan://www.meituan.com/mrn?mrn_biz=meishi&mrn_entry=food-poi&mrn_component=food-poi&poiId=" + poi
+    : "imeituan://www.meituan.com/search?q=" + enc(keyword);
+  const web = hasPoi ? "https://www.meituan.com/shop/" + poi
+    : "https://www.baidu.com/s?wd=" + enc("site:meituan.com " + keyword);
+  return {app, web, hasPoi};
+}
 function links(r) {
   const out = [];
   const dp = DIANPING_CITY_ID[r.city];
   if (dp != null) {
+    const mt = meituanLinks(r);
+    const action = mt.hasPoi ? "查看门店" : "搜索门店";
+    out.push(`<a class="link" href="${esc(mt.web)}" data-meituan-app="${esc(mt.app)}" target="_blank" rel="noopener" title="手机优先打开美团 App；未安装时使用网页查找" aria-label="在美团${action} ${esc(r.name)}">美团</a>`);
     out.push(`<a class="link" href="https://www.dianping.com/search/keyword/${dp}/0_${enc(r.name)}" target="_blank" rel="noopener" aria-label="在大众点评查看 ${esc(r.name)}">大众点评</a>`);
-    out.push(`<a class="link" href="https://uri.amap.com/search?keyword=${enc(r.name + " " + r.city)}" target="_blank" rel="noopener" aria-label="在高德地图打开 ${esc(r.name)}">高德地图</a>`);
+    const amapKeyword = [r.name, areaLabel(r.area)].filter(Boolean).join(" ");
+    out.push(`<a class="link" href="https://uri.amap.com/search?keyword=${enc(amapKeyword)}&amp;city=${enc(r.city)}&amp;view=list&amp;src=threads-food-map&amp;callnative=1" target="_blank" rel="noopener" aria-label="在高德地图搜索 ${esc(r.name)}">高德地图</a>`);
   } else {
     out.push(`<a class="link" href="https://www.google.com/maps/search/?api=1&query=${enc(`${r.name} ${r.area} ${r.city}`.trim())}" target="_blank" rel="noopener" aria-label="在 Google Maps 打开 ${esc(r.name)}">Google Maps</a>`);
   }
   out.push(`<a class="link" href="https://maps.apple.com/?q=${enc(r.name + " " + r.city)}" target="_blank" rel="noopener" aria-label="在 Apple 地图打开 ${esc(r.name)}">Apple 地图</a>`);
   return out.join("");
 }
+
+// Real HTTPS href for desktop/long press; native scheme only from a mobile tap.
+const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let cancelMeituanLaunch = () => {};
+document.addEventListener("click", e => {
+  const a = e.target.closest?.("a[data-meituan-app]");
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !isMobile()) return;
+  e.preventDefault();
+  cancelMeituanLaunch();
+  let timer;
+  const cancel = () => {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("pagehide", cancel);
+  };
+  const onVisibility = () => { if (document.hidden) cancel(); };
+  cancelMeituanLaunch = cancel;
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("pagehide", cancel);
+  const started = Date.now();
+  timer = setTimeout(() => {
+    cancel();
+    // Do not redirect when returning to the site after a successful app handoff.
+    if (!document.hidden && document.hasFocus() && Date.now() - started < 3500) window.location.assign(a.href);
+  }, 1800);
+  window.location.href = a.dataset.meituanApp;
+});
 
 function inCity() {
   if (city === "全部") return ALL;
@@ -368,7 +415,7 @@ function renderMap(list) {
     cluster=L.markerClusterGroup({chunkedLoading:false,showCoverageOnHover:false,iconCreateFunction:c=>L.divIcon({html:String(c.getChildCount()),className:"cluster-dot",iconSize:[38,38]})}).addTo(map);
   }
   markers = pinned.map(({r, i}) => {
-    const m = L.marker([r.lat, r.lng],{opacity:exact(r)?1:.72,icon:L.divIcon({html:icon("pin"),className:"map-pin",iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-29]})}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(areaLabel(r.area) || r.city)}　${esc(category(r))}${exact(r)?"":"<br>位置未确认"}`);
+    const m = L.marker([r.lat, r.lng],{opacity:exact(r)?1:.72,icon:L.divIcon({html:icon("pin"),className:"map-pin",iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-29]})}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(areaLabel(r.area) || r.city)}　${esc(category(r))}${exact(r)?"":"<br>位置未确认"}<div class="map-links">${links(r)}</div>`);
     (cluster||map).addLayer(m);
     m.on("click",()=>{if(i>=pageSize){pageSize=Math.ceil((i+1)/24)*24;renderCards(list)}document.getElementById("card-"+i)?.scrollIntoView({behavior:motion(),block:"center"})});
     m._idx = i;
