@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>脆饭地图</title>
+<meta name="description" content="Threads 上被反复推荐的餐厅，11 城 265 家：地图与列表、城市页签、菜系筛选、搜索。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f6f7f7;--surface:#fff;--text:#1a1d1f;--dim:#656d75;--border:#e2e5e6;
+  --accent:#5b6b7a;--placeholder:#eceeee;--radius:6px;--radius-lg:10px;
+  --shadow-ring:0 0 0 1px rgb(0 0 0/.06),0 1px 2px rgb(0 0 0/.04),0 4px 16px rgb(0 0 0/.04);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#101213;--surface:#191c1e;--text:#eceeee;--dim:#9aa3ab;--border:#2a2e30;
+  --accent:#a8b8c6;--placeholder:#222628;
+  --shadow-ring:0 0 0 1px rgb(255 255 255/.08),0 1px 2px rgb(0 0 0/.3),0 4px 16px rgb(0 0 0/.24);}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
+.serif{font-family:"Songti SC","STSong","Noto Serif SC",serif}
+main{max-width:1024px;margin:0 auto;padding:0 20px 96px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px;padding:32px 0 24px}
+h1{margin:0;font-size:32px;line-height:38px;font-weight:500;letter-spacing:-.01em}
+.sub{margin:4px 0 0;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.seg{display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:var(--radius-lg);box-shadow:var(--shadow-ring)}
+.seg button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:14px;
+  padding:10px 16px;border-radius:var(--radius);cursor:pointer;min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--bg);font-weight:500}
+.filters{position:sticky;top:0;z-index:500;margin:0 -20px;padding:12px 20px 8px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border)}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-ring);padding:4px 4px 4px 16px;color:var(--dim)}
+.search input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:16px;outline:none;padding:10px 0}
+.search button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:14px;cursor:pointer;min-height:44px;padding:0 12px}
+.tabs,.chips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}
+.tabs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.tabs button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:14px;white-space:nowrap;
+  cursor:pointer;min-height:44px;padding:0 12px}
+.tabs button[aria-pressed="true"]{color:var(--text);font-weight:500}
+.tabs button .n{font-size:12px;color:var(--dim);padding-left:4px;font-variant-numeric:tabular-nums}
+.tabs button[aria-pressed="true"] .lbl{border-bottom:2px solid var(--accent);padding-bottom:9px}
+.chips{gap:8px;padding-bottom:8px}
+.chips button{border:1px solid var(--border);background:var(--surface);color:var(--dim);font:inherit;font-size:14px;
+  white-space:nowrap;cursor:pointer;min-height:44px;padding:0 16px;border-radius:999px}
+.chips button[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:transparent;font-weight:500}
+.count{padding-top:20px;font-size:12px;letter-spacing:.04em;color:var(--dim);font-variant-numeric:tabular-nums}
+#map{height:52vh;border-radius:var(--radius-lg);box-shadow:var(--shadow-ring);margin-top:16px;display:none}
+#map.on{display:block}
+#map .leaflet-tile-pane{filter:grayscale(1) contrast(.95)}
+.mapnote{margin-top:12px;font-size:12px;color:var(--dim)}
+.grid{display:grid;grid-template-columns:1fr;gap:48px 32px;padding-top:24px}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+@media(min-width:1024px){.grid{grid-template-columns:1fr 1fr 1fr}}
+.card .ph{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius);
+  outline:1px solid rgb(0 0 0/.1);outline-offset:-1px;cursor:pointer;border:0;padding:0;background:var(--placeholder)}
+.card .ph-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.card .ph-empty .ini{font-size:36px;line-height:1;color:var(--dim)}
+.card .ph-empty .cu{font-size:12px;letter-spacing:.2em;color:var(--dim)}
+.card h2{margin:16px 0 0;font-size:20px;line-height:27px;font-weight:500}
+.card .head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.card .mentions{font-size:12px;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.card .meta{margin:6px 0 0;font-size:12px;letter-spacing:.04em;color:var(--dim)}
+.card .sig{margin:12px 0 0;font-size:14px}
+.card .sig span{color:var(--dim)}
+.card .desc{margin:6px 0 0;font-size:14px;line-height:1.65;color:var(--dim);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .desc.open{-webkit-line-clamp:unset}
+.card .more{border:0;background:transparent;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;
+  min-height:44px;padding:0 8px;margin-left:-8px}
+.card .links{display:flex;flex-wrap:wrap;align-items:center;margin-top:4px}
+.card .links a{color:var(--dim);text-decoration:none;font-size:14px;min-height:44px;
+  display:inline-flex;align-items:center;padding:0 8px}
+.card .links a:first-child{margin-left:-8px}
+.card .links a:hover{color:var(--text);text-decoration:underline;text-underline-offset:4px}
+.empty{padding:80px 0;text-align:center}
+.empty .t{font-size:18px}
+.empty p{color:var(--dim);font-size:14px}
+footer{margin-top:80px}
+footer button{border:0;background:var(--surface);color:var(--text);font:inherit;font-size:14px;cursor:pointer;
+  min-height:44px;padding:0 16px;border-radius:var(--radius-lg);box-shadow:var(--shadow-ring)}
+footer p{margin-top:16px;max-width:65ch;font-size:12px;line-height:1.7;color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1 class="serif">脆饭地图</h1>
+      <p class="sub" id="sub">Threads 上被反复推荐的店</p>
+    </div>
+    <div class="seg" role="group" aria-label="视图切换">
+      <button type="button" id="v-list" aria-pressed="true">列表</button>
+      <button type="button" id="v-map" aria-pressed="false">地图</button>
+    </div>
+  </header>
+
+  <div class="filters">
+    <div class="search">
+      <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input id="q" type="search" autocomplete="off" placeholder="搜店名 / 菜名 / 区域" aria-label="搜店名或菜名">
+      <button type="button" id="q-clear" hidden>清除</button>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="城市"></nav>
+    <div class="chips" id="chips" aria-label="菜系筛选"></div>
+  </div>
+
+  <p class="count" id="count" aria-live="polite"></p>
+  <div id="map" aria-label="地图"></div>
+  <p class="mapnote" id="mapnote" hidden></p>
+  <section class="grid" id="grid" aria-label="餐厅列表"></section>
+  <div class="empty" id="empty" hidden>
+    <p class="t serif">这个筛选下没有店</p>
+    <p>换个城市，或清空搜索试试。</p>
+  </div>
+
+  <footer>
+    <button type="button" id="dl">下载 markdown 列表</button>
+    <p>收录 Threads 上被反复推荐的脆饭 / 脆糕店，只提及一次且赞数少于 10 的不收。国内没有照片的店，点卡片上的「大众点评」可以看店铺图和评价，导航用「高德地图」或「Apple 地图」；海外店用「Google Maps」或「Apple 地图」。</p>
+  </footer>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CITY_ORDER = ["北京","上海","杭州","成都","广州","郑州","大连","纽约","首尔","东京","加州湾区"];
+const CAKE = "面包甜品";
+const DIANPING_CITY_ID = {上海:1,北京:2,杭州:3,广州:4,成都:8,大连:19,郑州:160};
+let ALL = [], city = "上海", cuisine = "全部", query = "", view = "list";
+let map = null, markers = [];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const enc = encodeURIComponent;
+
+function links(r) {
+  const out = [];
+  const dp = DIANPING_CITY_ID[r.city];
+  if (dp != null) {
+    out.push(`<a href="https://www.dianping.com/search/keyword/${dp}/0_${enc(r.name)}" target="_blank" rel="noopener" aria-label="在大众点评查看 ${esc(r.name)}">大众点评</a>`);
+    out.push(`<a href="https://uri.amap.com/search?keyword=${enc(r.name + " " + r.city)}" target="_blank" rel="noopener" aria-label="在高德地图打开 ${esc(r.name)}">高德地图</a>`);
+  } else {
+    out.push(`<a href="https://www.google.com/maps/search/?api=1&query=${enc(`${r.name} ${r.area} ${r.city}`.trim())}" target="_blank" rel="noopener" aria-label="在 Google Maps 打开 ${esc(r.name)}">Google Maps</a>`);
+  }
+  out.push(`<a href="https://maps.apple.com/?q=${enc(r.name + " " + r.city)}" target="_blank" rel="noopener" aria-label="在 Apple 地图打开 ${esc(r.name)}">Apple 地图</a>`);
+  return out.join("");
+}
+
+function inCity() {
+  if (city === "全部") return ALL;
+  if (city === "脆糕") return ALL.filter((r) => r.cuisine === CAKE);
+  return ALL.filter((r) => r.city === city);
+}
+function shown() {
+  const q = query.trim().toLowerCase();
+  return inCity().filter((r) => {
+    if (cuisine !== "全部" && r.cuisine !== cuisine) return false;
+    if (!q) return true;
+    return [r.name, r.signature, r.cuisine, r.area, r.city, r.description].join(" ").toLowerCase().includes(q);
+  });
+}
+
+function renderTabs() {
+  const counts = {};
+  for (const r of ALL) counts[r.city] = (counts[r.city] || 0) + 1;
+  const cake = ALL.filter((r) => r.cuisine === CAKE).length;
+  const tabs = ["全部", ...CITY_ORDER.filter((c) => counts[c]), "脆糕"];
+  $("tabs").innerHTML = tabs.map((c) => {
+    const n = c === "全部" ? ALL.length : c === "脆糕" ? cake : counts[c];
+    return `<button type="button" data-city="${esc(c)}" aria-pressed="${city === c}"><span class="lbl">${esc(c)}<span class="n">${n}</span></span></button>`;
+  }).join("");
+  for (const b of $("tabs").querySelectorAll("button")) b.onclick = () => {
+    city = b.dataset.city; cuisine = "全部";
+    if (window.scrollY > 320) window.scrollTo({top: 0, behavior: "smooth"});
+    render();
+  };
+}
+
+function renderChips() {
+  const m = new Map();
+  for (const r of inCity()) if (r.cuisine) m.set(r.cuisine, (m.get(r.cuisine) || 0) + 1);
+  const list = [...m.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  if (cuisine !== "全部" && !list.includes(cuisine)) cuisine = "全部";
+  const el = $("chips");
+  if (list.length <= 1 || city === "脆糕") { el.innerHTML = ""; el.style.display = "none"; return; }
+  el.style.display = "";
+  el.innerHTML = ["全部", ...list].map((c) =>
+    `<button type="button" data-c="${esc(c)}" aria-pressed="${cuisine === c}">${esc(c)}</button>`).join("");
+  for (const b of el.querySelectorAll("button")) b.onclick = () => { cuisine = b.dataset.c; render(); };
+}
+
+function card(r, i) {
+  const photo = r.photo
+    ? `<img class="ph" src="${esc(r.photo)}" alt="${esc(r.name)} 实拍" loading="lazy" data-pin="${i}">`
+    : `<button type="button" class="ph ph-empty" data-pin="${i}" aria-label="在地图上定位 ${esc(r.name)}"><span class="ini serif">${esc(r.name.slice(0, 1))}</span><span class="cu">${esc(r.cuisine)}</span></button>`;
+  const meta = [city === "全部" || city === "脆糕" ? r.city : null, r.area, r.cuisine].filter(Boolean).join(" · ");
+  const long = (r.description || "").length > 90;
+  return `<article class="card" id="card-${i}">
+    ${photo}
+    <div class="head"><h2 class="serif">${esc(r.name)}</h2><span class="mentions">提及 ${r.mentions} 次</span></div>
+    <p class="meta">${esc(meta)}</p>
+    ${r.signature ? `<p class="sig"><span>招牌　</span>${esc(r.signature)}</p>` : ""}
+    ${r.description ? `<p class="desc" id="desc-${i}">${esc(r.description)}</p>` : ""}
+    ${long ? `<button type="button" class="more" data-more="${i}" aria-expanded="false">展开</button>` : ""}
+    <div class="links">${links(r)}</div>
+  </article>`;
+}
+
+function renderMap(list) {
+  const el = $("map"), note = $("mapnote");
+  if (view !== "map") { el.classList.remove("on"); note.hidden = true; return; }
+  el.classList.add("on"); note.hidden = false;
+  const pinned = list.map((r, i) => ({r, i})).filter(({r}) => r.lat != null && r.lng != null);
+  note.textContent = (pinned.length < list.length ? `${pinned.length} / ${list.length} 家有坐标 · ` : "") + "点图钉或下方卡片互相定位。";
+  if (typeof L === "undefined") { note.textContent = "地图暂时打不开，下面的列表照常可用。"; el.classList.remove("on"); return; }
+  if (!map) {
+    map = L.map(el, {scrollWheelZoom: false});
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19,
+    }).addTo(map);
+  }
+  for (const m of markers) m.remove();
+  markers = pinned.map(({r, i}) => {
+    const m = L.marker([r.lat, r.lng]).addTo(map).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.area || r.city)} · ${esc(r.cuisine)}`);
+    m.on("click", () => document.getElementById("card-" + i)?.scrollIntoView({behavior: "smooth", block: "center"}));
+    m._idx = i;
+    return m;
+  });
+  if (pinned.length) map.fitBounds(L.latLngBounds(pinned.map(({r}) => [r.lat, r.lng])).pad(0.08));
+  setTimeout(() => map.invalidateSize(), 50);
+}
+
+function render() {
+  renderTabs(); renderChips();
+  const list = shown();
+  $("count").textContent = `${city}${cuisine !== "全部" ? " · " + cuisine : ""}${query.trim() ? ` · 「${query.trim()}」` : ""} — ${list.length} 家`;
+  $("grid").innerHTML = list.map(card).join("");
+  $("empty").hidden = list.length > 0;
+  for (const b of document.querySelectorAll("[data-more]")) b.onclick = () => {
+    const d = $("desc-" + b.dataset.more), open = d.classList.toggle("open");
+    b.textContent = open ? "收起" : "展开"; b.setAttribute("aria-expanded", String(open));
+  };
+  for (const el of document.querySelectorAll("[data-pin]")) el.onclick = () => {
+    const i = Number(el.dataset.pin), r = list[i];
+    if (view !== "map") setView("map");
+    window.scrollTo({top: 0, behavior: "smooth"});
+    if (map && r && r.lat != null) setTimeout(() => {
+      map.setView([r.lat, r.lng], Math.max(map.getZoom(), 14));
+      markers.find((m) => m._idx === i)?.openPopup();
+    }, 350);
+  };
+  renderMap(list);
+}
+
+function setView(v) {
+  view = v;
+  $("v-list").setAttribute("aria-pressed", String(v === "list"));
+  $("v-map").setAttribute("aria-pressed", String(v === "map"));
+  render();
+}
+$("v-list").onclick = () => setView("list");
+$("v-map").onclick = () => setView("map");
+$("q").oninput = (e) => { query = e.target.value; $("q-clear").hidden = !query; render(); };
+$("q-clear").onclick = () => { query = ""; $("q").value = ""; $("q-clear").hidden = true; render(); };
+
+$("dl").onclick = () => {
+  const lines = ["# 脆饭地图 · 餐厅列表", "", `共 ${ALL.length} 家 · 来源：Threads 脆饭/脆糕帖子与评论区推荐`, ""];
+  for (const c of CITY_ORDER) {
+    const inC = ALL.filter((r) => r.city === c);
+    if (!inC.length) continue;
+    lines.push(`## ${c}（${inC.length}）`, "");
+    for (const cu of [...new Set(inC.map((r) => r.cuisine || "其他"))]) {
+      lines.push(`### ${cu}`, "");
+      for (const r of inC.filter((x) => (x.cuisine || "其他") === cu)) {
+        lines.push(`- **${r.name}**${r.area ? `（${r.area}）` : ""} · 提及 ${r.mentions} 次${r.signature ? ` · 招牌：${r.signature}` : ""} · ${r.description}（来源：Threads 推荐帖 ${(r.sources || []).length} 篇）`);
+      }
+      lines.push("");
+    }
+  }
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], {type: "text/markdown;charset=utf-8"}));
+  const a = document.createElement("a"); a.href = url; a.download = "脆饭地图.md"; a.click();
+  URL.revokeObjectURL(url);
+};
+
+fetch("data.json").then((r) => r.json()).then((data) => {
+  ALL = data;
+  $("sub").textContent = `Threads 上被反复推荐的店 · 共 ${ALL.length} 家`;
+  render();
+}).catch(() => { $("count").textContent = "没能加载餐厅列表，刷新试试。"; });
+</script>
+</body>
+</html>
