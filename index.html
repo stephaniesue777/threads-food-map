@@ -100,6 +100,94 @@ footer p{margin-top:16px;max-width:65ch;font-size:12px;line-height:1.7;color:var
 .cluster-dot{background:var(--accent);color:var(--surface);border:2px solid var(--surface);border-radius:50%;display:grid;place-items:center;font:600 13px system-ui;box-shadow:var(--shadow-ring)}
 .skeleton{background:var(--placeholder);border-radius:var(--radius);aspect-ratio:4/3}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+/* Editorial layout: one clear reading column, compact navigation, no pill stack. */
+:root{--bg:#f8f9f9;--surface:#fff;--text:#202426;--dim:#596168;--accent:#566977;--placeholder:#edf0f0}
+@media(prefers-color-scheme:dark){:root{--bg:#101213;--surface:#191c1e;--text:#eceeee;--dim:#a1aab0;--accent:#a9bac6;--placeholder:#222628}}
+html,body{width:100%;max-width:100%;margin:0}
+main{width:100%;min-width:0;padding:0 24px 72px}
+header{gap:12px;padding:32px 0 20px;align-items:center}
+header>div:first-child{min-width:0}
+.sub{font-size:13px;margin-top:5px}
+.seg{flex:none;padding:0;gap:14px;box-shadow:none;background:none;border-radius:0}
+.seg button{padding:0 1px;border-radius:0;min-width:44px;background:transparent;font-size:14px}
+.seg button[aria-pressed=true]{color:var(--text);background:transparent;box-shadow:inset 0 -2px var(--accent)}
+.filters{margin:0;padding:10px 0 4px;background:var(--bg);border:0;backdrop-filter:none;width:100%;min-width:0;box-shadow:none}
+.search{border-radius:4px;padding:0 8px 0 12px;box-shadow:none;border:1px solid var(--border);gap:10px}
+.search input{height:46px;padding:0;font-size:16px}
+.search svg{flex:none}
+.tabs,.chips{margin:0;padding:0;gap:16px;width:100%;min-width:0;max-width:100%;overscroll-behavior-x:contain;touch-action:pan-x pan-y;mask-image:none;scrollbar-width:none}
+.tabs button,.chips button{flex:0 0 auto;padding:0;min-height:44px;min-width:44px}
+.tabs button .n{font-size:11px;padding-left:4px}
+.tabs button[aria-pressed=true] .lbl{border-bottom:0;padding:0}
+.tabs button[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}
+.chips{gap:6px;margin-top:4px;padding-bottom:4px}
+.chips button{border:0;background:transparent;border-radius:3px;padding:0 10px;font-size:13px}
+.chips button[aria-pressed=true]{color:var(--text);background:var(--placeholder);font-weight:600}
+.sort-row{gap:8px;min-width:0;margin:6px 0 0}
+.sort-row .count{margin:0;padding:0;letter-spacing:0;font-size:13px;overflow-wrap:anywhere}
+.sort-row select{background:transparent;font-size:13px;padding:0 2px;color:var(--dim);flex:none}
+.grid{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:12px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1024px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.card{min-width:0;content-visibility:visible;contain-intrinsic-size:none}
+.card .card-main{min-width:0}
+.card{scroll-margin-top:160px}
+.card .head{display:block}
+.card h2{font-size:21px;line-height:1.35;overflow-wrap:anywhere;letter-spacing:0;font-weight:600;margin:12px 0 0}
+.card .mentions{display:block;font-size:12px;margin:6px 0 0;white-space:normal;color:var(--dim)}
+.card .meta{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px;letter-spacing:0;line-height:1.5;margin:6px 0 0;font-size:13px;overflow-wrap:anywhere}
+.card .meta span{min-width:0;max-width:100%}
+.card .sig{font-size:14px;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
+.card .sig span{margin-right:7px}
+.card .desc{font-size:14px;line-height:1.65;margin-top:8px;overflow-wrap:anywhere}
+.card .ph{appearance:none;box-shadow:none;border:0;border-radius:5px;max-width:100%;outline:0;display:grid;place-items:center;min-width:0;opacity:1;color:var(--dim)}
+.card .ph:disabled{opacity:1;cursor:default}
+.card .ph .ini{font-size:27px;font-weight:400}
+.card .ph .cu{font-size:12px;letter-spacing:0}
+.card .ph img{position:absolute;inset:0;object-fit:cover;border-radius:inherit}
+.card .links{gap:0 16px;margin-top:4px;line-height:1.25}
+.card .links a,.card .links a:first-child{margin:0;padding:0;min-height:44px;min-width:44px;font-size:13px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+#load-more,footer button{border-radius:4px;box-shadow:none;background:var(--placeholder);font-size:14px}
+#map{max-width:100%;overflow:hidden;isolation:isolate}
+.mapnote{line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:639px){
+  main{padding:0 18px 56px}
+  header{padding:22px 0 13px;gap:8px;flex-wrap:nowrap}
+  h1{font-size:27px;line-height:1.3}
+  .sub{font-size:12px}
+  .seg{gap:6px}
+  .seg button{font-size:13px}
+  .filters{padding:8px 0 3px}
+  .tabs{gap:15px}
+  .tabs button{font-size:14px}
+  .grid{gap:0;padding-top:2px}
+  .card{display:grid;grid-template-columns:minmax(0,1fr) 108px;grid-template-areas:"main photo" "detail detail" "links links";column-gap:16px;row-gap:0;padding:18px 0 16px;border-bottom:1px solid var(--border);align-items:start}
+  .card.no-photo{grid-template-columns:minmax(0,1fr) 58px}
+  .card .card-main{grid-area:main}
+  .card .ph{grid-area:photo;aspect-ratio:1;width:100%;height:auto;align-self:start;margin:0;}
+  .card.no-photo .ph{border-radius:3px;outline:0}
+  .card.no-photo .ph .ini{font-size:24px}
+  .card.no-photo .ph .cu{display:none}
+  .card h2{margin:0;font-size:20px;line-height:1.35}
+  .card .meta{margin-top:5px;font-size:12px;column-gap:10px}
+  .card .mentions{margin-top:5px;font-size:12px}
+  .card .sig{margin:8px 0 0;font-size:13px;line-height:1.6}
+  .card .detail{grid-area:detail;min-width:0}
+  .card .desc{font-size:14px;margin:10px 0 0;line-height:1.65;-webkit-line-clamp:3}
+  .card .links{grid-area:links;margin-top:1px}
+  .card .more{min-height:44px}
+  .card:last-child{border-bottom:0}
+  #map{height:48dvh;min-height:280px;margin-top:5px}
+  .skeleton{aspect-ratio:unset;height:110px;margin-bottom:12px}
+  footer{margin-top:40px}
+}
+@media(max-width:350px){
+  main{padding-inline:14px}
+  .card{grid-template-columns:minmax(0,1fr) 88px;column-gap:12px}
+  .card h2{font-size:18px}
+  .tabs{gap:10px}
+  .card .links{gap:0 12px}
+}
 </style>
 </head>
 <body>
@@ -107,7 +195,7 @@ footer p{margin-top:16px;max-width:65ch;font-size:12px;line-height:1.7;color:var
   <header>
     <div>
       <h1 class="serif">脆饭地图</h1>
-      <p class="sub" id="sub">Threads 上被反复推荐的店</p>
+      <p class="sub" id="sub">Threads 餐厅推荐</p>
     </div>
     <div class="seg" role="group" aria-label="视图切换">
       <button type="button" id="v-list" aria-pressed="true">列表</button>
@@ -118,7 +206,7 @@ footer p{margin-top:16px;max-width:65ch;font-size:12px;line-height:1.7;color:var
   <div class="filters">
     <div class="search">
       <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-      <input id="q" type="search" autocomplete="off" placeholder="搜店名 / 菜名 / 区域" aria-label="搜店名或菜名">
+      <input id="q" type="search" autocomplete="off" placeholder="搜店名、菜名或区域" aria-label="搜店名或菜名">
       <button type="button" id="q-clear" hidden>清除</button>
     </div>
     <nav class="tabs" id="tabs" aria-label="城市"></nav>
@@ -136,7 +224,7 @@ footer p{margin-top:16px;max-width:65ch;font-size:12px;line-height:1.7;color:var
   </div>
 
   <footer>
-    <button type="button" id="dl">下载 markdown 列表</button>
+    <button type="button" id="dl">下载餐厅列表</button>
   
   </footer>
 </main>
@@ -175,7 +263,7 @@ function observePhotos(){
       const src=r.photo || (photoIndex[key] ? (await shard(photoIndex[key]))[key] : "");
       if(!el.isConnected || !src || !/^(?:photos\/[^?#]+|data:image\/(?:jpeg|png|webp);base64,)/.test(src))return;
       const img=new Image();img.alt=r.name+" 实拍";img.decoding="async";
-      img.onload=()=>{if(el.isConnected)el.replaceChildren(img)};img.src=src;
+      img.onload=()=>{if(el.isConnected){el.replaceChildren(img);el.closest(".card")?.classList.remove("no-photo")}};img.src=src;
     }catch{}
   };
   if("IntersectionObserver" in window){
@@ -245,16 +333,23 @@ function renderChips() {
 }
 
 function card(r, i) {
+  const hasPhoto = Boolean(r.photo || photoIndex[r.city+"|"+r.name]);
   const photo = `<button type="button" class="ph ph-empty" data-pin="${i}" data-photo="${i}" aria-label="${mappable(r) ? "在地图上查看" : "位置未确认"} ${esc(r.name)}" ${mappable(r)?"":"disabled"}><span class="ini serif">${esc(r.name.slice(0, 1))}</span><span class="cu">${esc(category(r))}</span></button>`;
-  const meta = [city === "全部" || city === "脆糕" ? r.city : null, r.area || "区域未确认", category(r)].filter(Boolean).join(" · ");
-  const long = (r.description || "").length > 90;
-  return `<article class="card" id="card-${i}">
+  const meta = [city === "全部" || city === "脆糕" ? r.city : null, r.area || "区域未确认", category(r)].filter(Boolean);
+  const long = Boolean(r.description);
+  const legacy = r.count_status==="legacy_unverified"||r.verified_mentions==null;
+  return `<article class="card ${hasPhoto?"":"no-photo"}" id="card-${i}">
     ${photo}
-    <div class="head"><h2 class="serif">${esc(r.name)}</h2><span class="mentions">${r.count_status==="legacy_unverified"||r.verified_mentions==null?"历史提及":"提及"} ${r.mentions} 次</span></div>
-    <p class="meta">${esc(meta)}${exact(r)?"":" · 位置未确认"}</p>
-    ${r.signature ? `<p class="sig"><span>招牌　</span>${esc(r.signature)}</p>` : ""}
-    ${r.description ? `<p class="desc" id="desc-${i}">${esc(r.description)}</p>` : ""}
-    ${long ? `<button type="button" class="more" data-more="${i}" aria-expanded="false">展开</button>` : ""}
+    <div class="card-main">
+      <h2 class="serif">${esc(r.name)}</h2>
+      <p class="meta">${meta.map(v=>`<span>${esc(v)}</span>`).join("")}</p>
+      <span class="mentions" title="${legacy?"历史提及，尚未逐条复核":"已核对的提及"}">${legacy?"历史提及":"提及"} ${r.mentions} 次</span>
+      ${r.signature ? `<p class="sig"><span>招牌</span>${esc(r.signature)}</p>` : ""}
+    </div>
+    <div class="detail">
+      ${r.description ? `<p class="desc" id="desc-${i}">${esc(r.description)}</p>` : ""}
+      ${long ? `<button type="button" class="more" data-more="${i}" aria-expanded="false">展开</button>` : ""}
+    </div>
     <div class="links">${links(r)}</div>
   </article>`;
 }
@@ -264,7 +359,7 @@ function renderMap(list) {
   if (view !== "map") { el.classList.remove("on"); note.hidden = true; return; }
   el.classList.add("on"); note.hidden = false;
   const pinned = list.map((r,i)=>({r,i})).filter(({r})=>mappable(r));
-  note.textContent = (pinned.length < list.length ? `${pinned.length} / ${list.length} 家有坐标 · ` : "") + "未确认点仅供参考，导航请按店名搜索。";
+  note.textContent = (pinned.length < list.length ? `${pinned.length} 家有地图位置，${list.length-pinned.length} 家暂未确认。 ` : "") + "未核实的位置仅供参考，请按店名导航。";
   if (typeof L === "undefined" || (!map && mapLoading && !window._foodMapReady)) {
     note.textContent="正在加载地图…";
     loadMap().then(()=>{window._foodMapReady=true;if(view==="map")renderMap(activeList)}).catch(()=>{if(view==="map"){note.textContent="地图暂时打不开，下面的列表照常可用。";el.classList.remove("on")}});
@@ -282,7 +377,7 @@ function renderMap(list) {
     cluster=L.markerClusterGroup({chunkedLoading:false,showCoverageOnHover:false,iconCreateFunction:c=>L.divIcon({html:String(c.getChildCount()),className:"cluster-dot",iconSize:[38,38]})}).addTo(map);
   }
   markers = pinned.map(({r, i}) => {
-    const m = L.marker([r.lat, r.lng],{opacity:exact(r)?1:.65}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.area || r.city)} · ${esc(category(r))}${exact(r)?"":" · 位置未确认"}`);
+    const m = L.marker([r.lat, r.lng],{opacity:exact(r)?1:.65}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.area || r.city)}　${esc(category(r))}${exact(r)?"":"<br>位置未确认"}`);
     (cluster||map).addLayer(m);
     m.on("click",()=>{if(i>=pageSize){pageSize=Math.ceil((i+1)/24)*24;renderCards(list)}document.getElementById("card-"+i)?.scrollIntoView({behavior:motion(),block:"center"})});
     m._idx = i;
@@ -300,15 +395,23 @@ function render(reset=true) {
   if(focused?.dataset?.city)$("tabs").querySelector("[aria-pressed=true]")?.focus({preventScroll:true});
   if(focused?.dataset?.c)$("chips").querySelector("[aria-pressed=true]")?.focus({preventScroll:true});
   const list = shown(); activeList=list;
-  $("count").textContent = `${city}${cuisine !== "全部" ? " · " + cuisine : ""}${query.trim() ? ` · 「${query.trim()}」` : ""} — ${list.length} 家`;
+  $("count").textContent = `${city} ${list.length} 家`;
   renderCards(list);
   renderMap(list);
 }
+function updateMoreButtons(){
+  for(const b of document.querySelectorAll("[data-more]")){
+    const desc=$("desc-"+b.dataset.more);
+    if(desc&&!desc.classList.contains("open"))b.hidden=desc.scrollHeight<=desc.clientHeight+1;
+  }
+}
+window.addEventListener("resize",updateMoreButtons);
 function renderCards(list){
   $("grid").innerHTML = list.slice(0,pageSize).map(card).join("");
   $("load-more").hidden=list.length<=pageSize;
-  $("load-more").textContent="加载更多 · "+Math.min(pageSize,list.length)+"/"+list.length;
+  $("load-more").textContent="加载更多（"+Math.min(pageSize,list.length)+"/"+list.length+"）";
   observePhotos();
+  requestAnimationFrame(updateMoreButtons);
   $("empty").hidden = list.length > 0;
   for (const b of document.querySelectorAll("[data-more]")) b.onclick = () => {
     const d = $("desc-" + b.dataset.more), open = d.classList.toggle("open");
@@ -343,7 +446,7 @@ $("q").addEventListener("compositionend",e=>{$("q").oninput(e)});
 $("q-clear").onclick = () => { clearTimeout(searchTimer); query = ""; $("q").value = ""; $("q-clear").hidden = true; render(); };
 
 $("dl").onclick = () => {
-  const lines = ["# 脆饭地图 · 餐厅列表", "", `共 ${ALL.length} 家 · 来源：Threads 脆饭/脆糕帖子与评论区推荐`, ""];
+  const lines = ["# 脆饭地图餐厅列表", "", `共 ${ALL.length} 家，来源：Threads 脆饭/脆糕帖子与评论区推荐`, ""];
   for (const c of [...new Set([...CITY_ORDER,...ALL.map(r=>r.city)])]) {
     const inC = ALL.filter((r) => r.city === c);
     if (!inC.length) continue;
@@ -351,7 +454,7 @@ $("dl").onclick = () => {
     for (const cu of [...new Set(inC.map((r) => r.cuisine || "其他"))]) {
       lines.push(`### ${cu}`, "");
       for (const r of inC.filter((x) => (x.cuisine || "其他") === cu)) {
-        lines.push(`- **${r.name}**${r.area ? `（${r.area}）` : ""} · 提及 ${r.mentions} 次${r.signature ? ` · 招牌：${r.signature}` : ""} · ${r.description}（来源：Threads 推荐帖 ${(r.sources || []).length} 篇）`);
+        lines.push(`- **${r.name}**${r.area ? `（${r.area}）` : ""}，提及 ${r.mentions} 次${r.signature ? `，招牌：${r.signature}` : ""}，${r.description}（来源：Threads 推荐帖 ${(r.sources || []).length} 篇）`);
       }
       lines.push("");
     }
@@ -368,9 +471,9 @@ getJSON("data.json").then(data=>{
   for(const r of data)if(coords(r)){const k=[r.city,r.lat,r.lng].join("|");counts.set(k,(counts.get(k)||0)+1)}
   for(const r of data)if(!r.precision&&coords(r)&&!r.area&&!r.address&&counts.get([r.city,r.lat,r.lng].join("|"))>1)r.location_review="shared_unlabelled_coordinates";
   ALL=data;
-  $("sub").textContent=`Threads 上被反复推荐的店 · 共 ${ALL.length} 家`;
+  $("sub").textContent=`${ALL.length} 家餐厅`;
   render();
-  getJSON("photo-index.json").then(idx=>{photoIndex=idx;observePhotos()}).catch(()=>{});
+  getJSON("photo-index.json").then(idx=>{photoIndex=idx;for(const el of document.querySelectorAll("[data-photo]")){const r=activeList[Number(el.dataset.photo)];if(r&&(r.photo||photoIndex[r.city+"|"+r.name]))el.closest(".card")?.classList.remove("no-photo")}observePhotos()}).catch(()=>{});
 }).catch(()=>{$("grid").innerHTML="";$("count").textContent="没能加载餐厅列表，刷新试试。"});
 </script>
 </body>
