@@ -282,6 +282,17 @@ function meituanLinks(r) {
     : "https://www.baidu.com/s?wd=" + enc("site:meituan.com " + keyword);
   return {app, web, hasPoi};
 }
+// Amap native POI search: iOS uses name; Android uses keywords.
+// Native links are the actual anchor href on mobile (no HTTP redirect or new tab).
+function amapLinks(r) {
+  const keyword = [r.name, areaLabel(r.area)].filter(Boolean).join(" ");
+  const nativeKeyword = [r.city, keyword].filter(Boolean).join(" ");
+  const android = /Android/i.test(navigator.userAgent);
+  const app = (android ? "androidamap://poi?sourceApplication=threads-food-map&keywords=" :
+    "iosamap://poi?sourceApplication=threads-food-map&name=") + enc(nativeKeyword) + "&dev=0";
+  const web = "https://uri.amap.com/search?keyword=" + enc(keyword) + "&city=" + enc(r.city) + "&view=list&src=threads-food-map&callnative=0";
+  return {app, web};
+}
 function links(r) {
   const out = [];
   const dp = DIANPING_CITY_ID[r.city];
@@ -290,8 +301,9 @@ function links(r) {
     const action = mt.hasPoi ? "查看门店" : "搜索门店";
     out.push(`<a class="link" href="${esc(mt.web)}" data-meituan-app="${esc(mt.app)}" target="_blank" rel="noopener" title="手机优先打开美团 App；未安装时使用网页查找" aria-label="在美团${action} ${esc(r.name)}">美团</a>`);
     out.push(`<a class="link" href="https://www.dianping.com/search/keyword/${dp}/0_${enc(r.name)}" target="_blank" rel="noopener" aria-label="在大众点评查看 ${esc(r.name)}">大众点评</a>`);
-    const amapKeyword = [r.name, areaLabel(r.area)].filter(Boolean).join(" ");
-    out.push(`<a class="link" href="https://uri.amap.com/search?keyword=${enc(amapKeyword)}&amp;city=${enc(r.city)}&amp;view=list&amp;src=threads-food-map&amp;callnative=1" target="_blank" rel="noopener" aria-label="在高德地图搜索 ${esc(r.name)}">高德地图</a>`);
+    const amap = amapLinks(r);
+    const nativeAmap = isMobile();
+    out.push(`<a class="link" href="${esc(nativeAmap ? amap.app : amap.web)}" ${nativeAmap ? `data-amap-web="${esc(amap.web)}" target="_self"` : 'target="_blank"'} rel="noopener" aria-label="在高德地图搜索 ${esc(r.name)}">高德地图</a>`);
   } else {
     out.push(`<a class="link" href="https://www.google.com/maps/search/?api=1&query=${enc(`${r.name} ${r.area} ${r.city}`.trim())}" target="_blank" rel="noopener" aria-label="在 Google Maps 打开 ${esc(r.name)}">Google Maps</a>`);
   }
@@ -299,15 +311,18 @@ function links(r) {
   return out.join("");
 }
 
-// Real HTTPS href for desktop/long press; native scheme only from a mobile tap.
+// Native app handoff must be initiated by a real mobile tap.
 const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-let cancelMeituanLaunch = () => {};
+let cancelAppLaunch = () => {};
 document.addEventListener("click", e => {
-  const a = e.target.closest?.("a[data-meituan-app]");
+  const a = e.target.closest?.("a[data-meituan-app],a[data-amap-web]");
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !isMobile()) return;
-  e.preventDefault();
-  cancelMeituanLaunch();
+  // Amap follows its native href directly; Meituan uses its existing app scheme.
+  const amap = Boolean(a.dataset.amapWeb);
+  if (!amap) e.preventDefault();
+  const fallback = amap ? a.dataset.amapWeb : a.href;
+  cancelAppLaunch();
   let timer;
   const cancel = () => {
     clearTimeout(timer);
@@ -315,17 +330,17 @@ document.addEventListener("click", e => {
     window.removeEventListener("pagehide", cancel);
   };
   const onVisibility = () => { if (document.hidden) cancel(); };
-  cancelMeituanLaunch = cancel;
+  cancelAppLaunch = cancel;
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("pagehide", cancel);
   const started = Date.now();
   timer = setTimeout(() => {
     cancel();
     // Do not redirect when returning to the site after a successful app handoff.
-    if (!document.hidden && document.hasFocus() && Date.now() - started < 3500) window.location.assign(a.href);
+    if (!document.hidden && document.hasFocus() && Date.now() - started < 3500) window.location.assign(fallback);
   }, 1800);
-  window.location.href = a.dataset.meituanApp;
-});
+  if (!amap) window.location.href = a.dataset.meituanApp;
+}, true);
 
 function inCity() {
   if (city === "全部") return ALL;
