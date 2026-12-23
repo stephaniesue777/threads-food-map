@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link href="https://cdn.jsdelivr.net/npm/daisyui@5.8.3" rel="stylesheet" type="text/css">
+<script>if(new URLSearchParams(location.search).get("palette")==="ice")document.documentElement.dataset.palette="ice";</script>
 <style>
 /* daisyUI controls with a restrained, translucent editorial card system. */
 :root,html[data-theme=food]{
@@ -33,6 +34,27 @@
     --glass:rgba(41,41,46,.76);--glass-edge:rgba(255,255,255,.105);--control:rgba(255,255,255,.055);--control-active:rgba(255,255,255,.13);
     --glow-a:rgba(121,123,136,.13);--glow-b:rgba(83,83,91,.08);--shadow:0 7px 24px rgba(0,0,0,.24),0 1px 2px rgba(0,0,0,.16);
     --mt:var(--accent);--dp:var(--accent);--amap:var(--accent);--apple:var(--accent);--google:var(--accent);
+  }
+}
+/* Alternate palette preview; the original address remains silver/graphite. */
+html[data-theme=food][data-palette=ice]{
+  --color-base-100:#f9fbff;--color-base-200:#eaf1f9;--color-base-300:#d1dfed;--color-base-content:#233146;
+  --color-primary:#476a9b;--color-primary-content:#fff;--color-neutral:#e8f0fa;--color-neutral-content:#314b6a;
+  --color-secondary:#607b9c;--color-secondary-content:#fff;--color-accent:#476a9b;--color-accent-content:#fff;
+  --bg:#e6edf7;--surface:#f9fbff;--text:#202e40;--dim:#4d627b;--muted:#60748d;--border-color:rgba(66,108,159,.16);
+  --accent:#466a9b;--placeholder:#e4edf9;
+  --glass:rgba(250,253,255,.82);--glass-edge:rgba(255,255,255,.95);--control:rgba(111,157,215,.075);--control-active:rgba(109,157,216,.20);
+  --glow-a:rgba(255,255,255,.85);--glow-b:rgba(154,189,238,.32);--shadow:0 6px 22px rgba(38,71,119,.075),0 1px 2px rgba(38,71,119,.04);
+}
+@media(prefers-color-scheme:dark){
+  html[data-theme=food][data-palette=ice]{
+    --color-base-100:#242e3d;--color-base-200:#131a25;--color-base-300:#3d4c61;--color-base-content:#edf3fa;
+    --color-primary:#a9c8f3;--color-primary-content:#15233a;--color-neutral:#2a3545;--color-neutral-content:#e8eff9;
+    --color-secondary:#a1b6d2;--color-secondary-content:#15233a;--color-accent:#a9c8f3;--color-accent-content:#15233a;
+    --bg:#121821;--surface:#232d3b;--text:#edf3fb;--dim:#c2cfe1;--muted:#a2b3c9;--border-color:rgba(174,209,249,.15);
+    --accent:#b0cef6;--placeholder:#28374b;
+    --glass:rgba(38,49,66,.77);--glass-edge:rgba(223,237,255,.13);--control:rgba(214,231,255,.055);--control-active:rgba(142,186,246,.19);
+    --glow-a:rgba(73,119,185,.18);--glow-b:rgba(66,89,133,.13);--shadow:0 7px 24px rgba(0,0,0,.24),0 1px 2px rgba(0,0,0,.13);
   }
 }
 *{box-sizing:border-box}
