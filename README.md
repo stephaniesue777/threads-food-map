@@ -71,3 +71,5 @@ Threads 上被反复推荐的餐厅（脆饭）与面包甜品（脆糕），11 
 私有库是权威数据源，公开仓库只接收审过的快照。坐标经 OpenStreetMap
 Nominatim 等来源核对到区域级，未确认的留空；照片为公开来源核对过的
 本店图，未逐张复核版权，权利人有异议可联系维护者移除。
+
+线上地址：https://stephaniesue777.github.io/threads-food-map/（GitHub Actions 自动构建部署）
