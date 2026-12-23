@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="food">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,228 +7,201 @@
 <meta name="description" content="Threads 上被反复推荐的餐厅，按城市浏览：地图与列表、城市页签、菜系筛选、搜索。">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link href="https://cdn.jsdelivr.net/npm/daisyui@5.8.3" rel="stylesheet" type="text/css">
 <style>
-:root{
-  color-scheme:light dark;
-  --bg:#f6f7f7;--surface:#fff;--text:#1a1d1f;--dim:#656d75;--border:#e2e5e6;
-  --accent:#5b6b7a;--placeholder:#eceeee;--radius:6px;--radius-lg:10px;
-  --shadow-ring:0 0 0 1px rgb(0 0 0/.06),0 1px 2px rgb(0 0 0/.04),0 4px 16px rgb(0 0 0/.04);
+/* daisyUI 5 component layer. The palette stays deliberately neutral. */
+:root,html[data-theme=food]{
+  color-scheme:light;
+  --color-base-100:#fff;--color-base-200:#f5f6f7;--color-base-300:#dfe3e6;--color-base-content:#20262a;
+  --color-primary:#526977;--color-primary-content:#fff;--color-neutral:#eef0f1;--color-neutral-content:#303a40;
+  --color-secondary:#66757d;--color-secondary-content:#fff;--color-accent:#526977;--color-accent-content:#fff;
+  --radius-selector:.375rem;--radius-field:.375rem;--radius-box:.625rem;--border:1px;--depth:0;--noise:0;
+  --bg:#f8f9f9;--surface:#fff;--text:#20262a;--dim:#536068;--muted:#69747b;--border-color:#e1e5e7;
+  --accent:#526977;--placeholder:#edf0f1;--radius:6px;--radius-lg:10px;
 }
-@media (prefers-color-scheme:dark){
-  :root{--bg:#101213;--surface:#191c1e;--text:#eceeee;--dim:#9aa3ab;--border:#2a2e30;
-  --accent:#a8b8c6;--placeholder:#222628;
-  --shadow-ring:0 0 0 1px rgb(255 255 255/.08),0 1px 2px rgb(0 0 0/.3),0 4px 16px rgb(0 0 0/.24);}
+@media(prefers-color-scheme:dark){
+  :root,html[data-theme=food]{
+    color-scheme:dark;--color-base-100:#191d20;--color-base-200:#141719;--color-base-300:#30373d;--color-base-content:#edf0f1;
+    --color-primary:#a9bac5;--color-primary-content:#172128;--color-neutral:#272d31;--color-neutral-content:#edf0f1;
+    --color-secondary:#a1b0b9;--color-secondary-content:#172128;--color-accent:#a9bac5;--color-accent-content:#172128;
+    --bg:#121516;--surface:#191d20;--text:#edf0f1;--dim:#b3bfc5;--muted:#a0abb2;--border-color:#30373d;
+    --accent:#a9bac5;--placeholder:#23292d;
+  }
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  -webkit-font-smoothing:antialiased}
-.serif{font-family:"Songti SC","STSong","Noto Serif SC",serif}
-main{max-width:1024px;margin:0 auto;padding:0 20px 96px}
-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px;padding:32px 0 24px}
-h1{margin:0;font-size:32px;line-height:38px;font-weight:500;letter-spacing:-.01em}
-.sub{margin:4px 0 0;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
-.seg{display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:var(--radius-lg);box-shadow:var(--shadow-ring)}
-.seg button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:14px;
-  padding:10px 16px;border-radius:var(--radius);cursor:pointer;min-height:44px}
-.seg button[aria-pressed="true"]{background:var(--text);color:var(--bg);font-weight:500}
-.filters{position:sticky;top:0;z-index:500;margin:0 -20px;padding:12px 20px 8px;
-  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);
-  border-bottom:1px solid var(--border)}
-.search{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:var(--radius-lg);
-  box-shadow:var(--shadow-ring);padding:4px 4px 4px 16px;color:var(--dim)}
-.search input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:16px;outline:none;padding:10px 0}
-.search button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:14px;cursor:pointer;min-height:44px;padding:0 12px}
-.tabs,.chips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}
-.tabs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
-.tabs button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:14px;white-space:nowrap;
-  cursor:pointer;min-height:44px;padding:0 12px}
-.tabs button[aria-pressed="true"]{color:var(--text);font-weight:500}
-.tabs button .n{font-size:12px;color:var(--dim);padding-left:4px;font-variant-numeric:tabular-nums}
-.tabs button[aria-pressed="true"] .lbl{border-bottom:2px solid var(--accent);padding-bottom:9px}
-.chips{gap:8px;padding-bottom:8px}
-.chips button{border:1px solid var(--border);background:var(--surface);color:var(--dim);font:inherit;font-size:14px;
-  white-space:nowrap;cursor:pointer;min-height:44px;padding:0 16px;border-radius:999px}
-.chips button[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:transparent;font-weight:500}
-.count{padding-top:20px;font-size:12px;letter-spacing:.04em;color:var(--dim);font-variant-numeric:tabular-nums}
-#map{height:52vh;border-radius:var(--radius-lg);box-shadow:var(--shadow-ring);margin-top:16px;display:none}
-#map.on{display:block}
-#map .leaflet-tile-pane{filter:grayscale(1) contrast(.95)}
-.mapnote{margin-top:12px;font-size:12px;color:var(--dim)}
-.grid{display:grid;grid-template-columns:1fr;gap:48px 32px;padding-top:24px}
-@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
-@media(min-width:1024px){.grid{grid-template-columns:1fr 1fr 1fr}}
-.card .ph{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius);
-  outline:1px solid rgb(0 0 0/.1);outline-offset:-1px;cursor:pointer;border:0;padding:0;background:var(--placeholder)}
-.card .ph-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
-.card .ph-empty .ini{font-size:36px;line-height:1;color:var(--dim)}
-.card .ph-empty .cu{font-size:12px;letter-spacing:.2em;color:var(--dim)}
-.card h2{margin:16px 0 0;font-size:20px;line-height:27px;font-weight:500}
-.card .head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.card .mentions{font-size:12px;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
-.card .meta{margin:6px 0 0;font-size:12px;letter-spacing:.04em;color:var(--dim)}
-.card .sig{margin:12px 0 0;font-size:14px}
-.card .sig span{color:var(--dim)}
-.card .desc{margin:6px 0 0;font-size:14px;line-height:1.65;color:var(--dim);
-  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.card .desc.open{-webkit-line-clamp:unset}
-.card .more{border:0;background:transparent;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;
-  min-height:44px;padding:0 8px;margin-left:-8px}
-.card .links{display:flex;flex-wrap:wrap;align-items:center;margin-top:4px}
-.card .links a{color:var(--dim);text-decoration:none;font-size:14px;min-height:44px;
-  display:inline-flex;align-items:center;padding:0 8px}
-.card .links a:first-child{margin-left:-8px}
-.card .links a:hover{color:var(--text);text-decoration:underline;text-underline-offset:4px}
-.empty{padding:80px 0;text-align:center}
-.empty .t{font-size:18px}
-.empty p{color:var(--dim);font-size:14px}
-footer{margin-top:80px}
-footer button{border:0;background:var(--surface);color:var(--text);font:inherit;font-size:14px;cursor:pointer;
-  min-height:44px;padding:0 16px;border-radius:var(--radius-lg);box-shadow:var(--shadow-ring)}
-footer p{margin-top:16px;max-width:65ch;font-size:12px;line-height:1.7;color:var(--dim)}
-
-:focus-visible{outline:2px solid var(--accent)!important;outline-offset:3px}
+html,body{margin:0;width:100%;max-width:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:15px;-webkit-font-smoothing:antialiased}
+body{min-width:0}
 [hidden]{display:none!important}
-.tabs,.chips{mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 16px),transparent)}
-.card{content-visibility:auto;contain-intrinsic-size:auto 420px}
-.card .links a{text-decoration:underline;text-underline-offset:3px}
-.card .ph{overflow:hidden;position:relative}
-.card .ph img{width:100%;height:100%;object-fit:cover;display:block}
-.sort-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.sort-row select{min-height:44px;border:0;border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;padding:0 12px}
-#load-more{min-height:44px;border:0;border-radius:var(--radius-lg);background:var(--surface);color:var(--text);font:inherit;padding:0 24px;box-shadow:var(--shadow-ring);display:block;margin:32px auto}
-.cluster-dot{background:var(--accent);color:var(--surface);border:2px solid var(--surface);border-radius:50%;display:grid;place-items:center;font:600 13px system-ui;box-shadow:var(--shadow-ring)}
-.skeleton{background:var(--placeholder);border-radius:var(--radius);aspect-ratio:4/3}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
-/* Editorial layout: one clear reading column, compact navigation, no pill stack. */
-:root{--bg:#f8f9f9;--surface:#fff;--text:#202426;--dim:#596168;--accent:#566977;--placeholder:#edf0f0}
-@media(prefers-color-scheme:dark){:root{--bg:#101213;--surface:#191c1e;--text:#eceeee;--dim:#a1aab0;--accent:#a9bac6;--placeholder:#222628}}
-html,body{width:100%;max-width:100%;margin:0}
-main{width:100%;min-width:0;padding:0 24px 72px}
-header{gap:12px;padding:32px 0 20px;align-items:center}
+:focus-visible{outline:2px solid var(--accent)!important;outline-offset:3px}
+.serif{font-family:"Songti SC","STSong","Noto Serif SC",serif}
+.icon{width:18px;height:18px;flex:none;display:inline-block;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.svg-defs{position:absolute;width:0;height:0;overflow:hidden}
+main{width:100%;min-width:0;max-width:1080px;padding:0 28px 68px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:35px 0 22px}
 header>div:first-child{min-width:0}
-.sub{font-size:13px;margin-top:5px}
-.seg{flex:none;padding:0;gap:14px;box-shadow:none;background:none;border-radius:0}
-.seg button{padding:0 1px;border-radius:0;min-width:44px;background:transparent;font-size:14px}
-.seg button[aria-pressed=true]{color:var(--text);background:transparent;box-shadow:inset 0 -2px var(--accent)}
-.filters{margin:0;padding:10px 0 4px;background:var(--bg);border:0;backdrop-filter:none;width:100%;min-width:0;box-shadow:none}
-.search{border-radius:4px;padding:0 8px 0 12px;box-shadow:none;border:1px solid var(--border);gap:10px}
-.search input{height:46px;padding:0;font-size:16px}
-.search svg{flex:none}
-.tabs,.chips{margin:0;padding:0;gap:16px;width:100%;min-width:0;max-width:100%;overscroll-behavior-x:contain;touch-action:pan-x pan-y;mask-image:none;scrollbar-width:none}
-.tabs button,.chips button{flex:0 0 auto;padding:0;min-height:44px;min-width:44px}
-.tabs button .n{font-size:11px;padding-left:4px}
-.tabs button[aria-pressed=true] .lbl{border-bottom:0;padding:0}
-.tabs button[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}
-.chips{gap:6px;margin-top:4px;padding-bottom:4px}
-.chips button{border:0;background:transparent;border-radius:3px;padding:0 10px;font-size:13px}
-.chips button[aria-pressed=true]{color:var(--text);background:var(--placeholder);font-weight:600}
-.sort-row{gap:8px;min-width:0;margin:6px 0 0}
-.sort-row .count{margin:0;padding:0;letter-spacing:0;font-size:13px;overflow-wrap:anywhere}
-.sort-row select{background:transparent;font-size:13px;padding:0 2px;color:var(--dim);flex:none}
-.grid{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:12px}
-@media(min-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:1024px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.card{min-width:0;content-visibility:visible;contain-intrinsic-size:none}
+h1{font-size:35px;line-height:1.18;font-weight:600;letter-spacing:-.02em;margin:0}
+.sub{font-size:13px;font-weight:400;color:var(--dim);margin:7px 0 0;font-variant-numeric:tabular-nums}
+.btn{font-family:inherit;text-transform:none;font-weight:500;box-shadow:none;min-height:44px;height:44px}
+.seg.join{display:flex;flex:none;gap:0;align-items:center;padding:3px;background:var(--placeholder);border-radius:8px}
+.seg .btn{min-width:74px;padding:0 12px;border:0;border-radius:5px!important;background:transparent;color:var(--dim);min-height:38px;height:38px;font-size:13px;gap:6px}
+.seg .btn[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgb(0 0 0/.08)}
+.seg .icon{width:16px;height:16px}
+.filters{position:sticky;top:0;z-index:500;min-width:0;max-width:100%;padding:10px 0 4px;background:var(--bg)}
+.search.input{display:flex;width:100%;min-width:0;height:48px;min-height:48px;gap:10px;padding:0 12px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--surface);color:var(--dim);box-shadow:none;outline-offset:0}
+.search:focus-within{border-color:var(--accent);outline:0}
+.search input{width:100%;min-width:0;flex:1;font-family:inherit;font-size:16px;height:100%;background:transparent;color:var(--text);border:0;outline:none!important;box-shadow:none}
+.search input::placeholder{color:var(--muted)}
+.search input::-webkit-search-cancel-button{display:none}
+.search .btn{width:44px;min-width:44px;min-height:44px;border:0;padding:0;color:var(--dim);background:transparent;margin-right:-8px}
+.tabs.tabs-border{margin:4px 0 0;padding:0;display:flex;flex-wrap:nowrap;align-items:stretch;gap:20px;overflow-x:auto;max-width:100%;min-width:0;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;border-bottom:1px solid var(--border-color)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs .tab{position:relative;display:flex;flex:0 0 auto;align-items:center;justify-content:center;gap:4px;min-width:44px;height:46px;min-height:46px;padding:0 2px;color:var(--dim);font-family:inherit;font-size:14px;font-weight:400;border:0;background:transparent;border-radius:0;white-space:nowrap;box-shadow:none}
+.tabs .tab::before,.tabs .tab::after{display:none}
+.tabs .tab[aria-pressed=true]{color:var(--text);font-weight:600;box-shadow:inset 0 -2px var(--accent)}
+.tabs .n{color:var(--muted);font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;margin-left:4px}
+.filter-options{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;padding:5px 0 0}
+.control-label{display:flex;gap:5px;align-items:center;min-width:0;color:var(--dim)}
+.control-label .icon{height:16px;width:16px}
+.control-label .select{font-family:inherit;font-size:13px;color:var(--dim);box-shadow:none;border:0;background-color:transparent;height:44px;min-height:44px;max-width:100%;min-width:0;padding:0 26px 0 4px;border-radius:4px}
+.control-label:first-child{flex:1;max-width:65%}
+.control-label:last-child{flex:none}
+#cuisine-select{width: min(190px, 100%);max-width:100%;flex-shrink:1}
+#sort{width:116px}
+.count{color:var(--dim);font-size:12px;line-height:1.5;margin:10px 0 12px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 26px;min-width:0}
+.card.food-card{display:flex;flex-direction:column;min-width:0;max-width:100%;background:none;box-shadow:none;border:0;border-radius:0;color:var(--text);overflow:visible}
 .card .card-main{min-width:0}
-.card{scroll-margin-top:160px}
-.card .head{display:block}
-.card h2{font-size:21px;line-height:1.35;overflow-wrap:anywhere;letter-spacing:0;font-weight:600;margin:12px 0 0}
-.card .mentions{display:block;font-size:12px;margin:6px 0 0;white-space:normal;color:var(--dim)}
-.card .meta{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px;letter-spacing:0;line-height:1.5;margin:6px 0 0;font-size:13px;overflow-wrap:anywhere}
-.card .meta span{min-width:0;max-width:100%}
-.card .sig{font-size:14px;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
-.card .sig span{margin-right:7px}
-.card .desc{font-size:14px;line-height:1.65;margin-top:8px;overflow-wrap:anywhere}
-.card .ph{appearance:none;box-shadow:none;border:0;border-radius:5px;max-width:100%;outline:0;display:grid;place-items:center;min-width:0;opacity:1;color:var(--dim)}
+.card h2{margin:13px 0 0;line-height:1.35;font-size:22px;font-weight:600;overflow-wrap:anywhere;letter-spacing:-.015em}
+.card .ph{appearance:none;display:grid;place-content:center;justify-items:center;gap:6px;width:100%;min-width:0;aspect-ratio:4/3;position:relative;overflow:hidden;background:var(--placeholder);color:var(--dim);border:0;border-radius:var(--radius);padding:0;cursor:pointer;opacity:1}
 .card .ph:disabled{opacity:1;cursor:default}
-.card .ph .ini{font-size:27px;font-weight:400}
-.card .ph .cu{font-size:12px;letter-spacing:0}
-.card .ph img{position:absolute;inset:0;object-fit:cover;border-radius:inherit}
-.card .links{gap:0 16px;margin-top:4px;line-height:1.25}
-.card .links a,.card .links a:first-child{margin:0;padding:0;min-height:44px;min-width:44px;font-size:13px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
-#load-more,footer button{border-radius:4px;box-shadow:none;background:var(--placeholder);font-size:14px}
-#map{max-width:100%;overflow:hidden;isolation:isolate}
-.mapnote{line-height:1.5;overflow-wrap:anywhere}
+.card .ph img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.card .ph .ini{font-size:30px;font-weight:400}
+.card .ph .cu{font-size:12px}
+.card .meta{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px;font-size:13px;line-height:1.5;margin:5px 0 0;color:var(--dim)}
+.card .meta span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.card .mentions{display:block;font-size:12px;color:var(--muted);margin:6px 0 0;font-variant-numeric:tabular-nums}
+.card .sig{font-size:14px;line-height:1.6;margin:9px 0 0;overflow-wrap:anywhere}
+.card .sig span{color:var(--dim);margin-right:7px}
+.card .detail{min-width:0}
+.card .desc{font-size:14px;line-height:1.65;color:var(--dim);margin:8px 0 0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .desc.open{-webkit-line-clamp:unset}
+.card .more.btn{background:transparent;border:0;color:var(--accent);gap:4px;padding:0 4px;font-size:12px;justify-content:flex-start;min-width:44px}
+.card .more .icon{width:13px;height:13px}
+.card .more[aria-expanded=true] .icon{transform:rotate(180deg)}
+.card .links{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;margin-top:3px}
+.card .links .link{margin:0;padding:0;display:inline-flex;align-items:center;min-height:44px;min-width:44px;font-size:13px;color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.card{scroll-margin-top:185px}
+#map{height:52vh;min-height:300px;max-width:100%;overflow:hidden;isolation:isolate;border-radius:var(--radius-lg);margin-bottom:8px;display:none;background:var(--placeholder)}
+#map.on{display:block}
+#map .leaflet-tile-pane{filter:grayscale(1) contrast(.96)}
+.mapnote{color:var(--dim);font-size:12px;line-height:1.55;margin:5px 0 16px}
+.cluster-dot{display:grid;place-items:center;background:var(--accent);color:var(--surface);border:2px solid var(--surface);border-radius:50%;font:600 13px system-ui;box-shadow:0 2px 6px rgb(0 0 0/.12)}
+.map-pin{display:grid;place-items:center;border:1px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:50%;box-shadow:0 1px 4px rgb(0 0 0/.15)}
+.map-pin .icon{width:18px;height:18px}
+.empty{padding:60px 0;text-align:center;color:var(--dim)}
+.empty .icon{width:24px;height:24px}
+.empty .t{font-size:17px;color:var(--text);margin:10px 0 4px}
+.empty p{font-size:13px;margin:0}
+.skeleton{min-height:180px;aspect-ratio:4/3;border-radius:var(--radius);background:var(--placeholder)}
+#load-more.btn{display:flex;margin:32px auto 0;background:var(--surface);border:1px solid var(--border-color);color:var(--text);border-radius:var(--radius);font-size:14px;gap:8px;padding:0 20px}
+footer{display:flex;justify-content:center;margin-top:46px}
+footer .btn{gap:7px;background:transparent;border:0;color:var(--dim);font-size:13px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 22px}}
 @media(max-width:639px){
-  main{padding:0 18px 56px}
-  header{padding:22px 0 13px;gap:8px;flex-wrap:nowrap}
-  h1{font-size:27px;line-height:1.3}
-  .sub{font-size:12px}
-  .seg{gap:6px}
-  .seg button{font-size:13px}
-  .filters{padding:8px 0 3px}
-  .tabs{gap:15px}
-  .tabs button{font-size:14px}
-  .grid{gap:0;padding-top:2px}
-  .card{display:grid;grid-template-columns:minmax(0,1fr) 108px;grid-template-areas:"main photo" "detail detail" "links links";column-gap:16px;row-gap:0;padding:18px 0 16px;border-bottom:1px solid var(--border);align-items:start}
-  .card.no-photo{grid-template-columns:minmax(0,1fr) 58px}
+  main{padding:0 18px 48px}
+  header{padding:23px 0 14px;gap:8px}
+  h1{font-size:29px;line-height:1.25}
+  .sub{font-size:12px;margin:5px 0 0}
+  .seg .btn{padding:0 9px;min-width:56px;font-size:12px;min-height:44px;height:44px;gap:5px}
+  .seg .icon{width:15px;height:15px}
+  .filters{padding:8px 0 0}
+  .search.input{height:46px;min-height:46px}
+  .tabs.tabs-border{gap:15px}
+  .tabs .tab{font-size:14px}
+  .filter-options{padding-top:2px}
+  .count{margin:9px 0 3px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:0}
+  .card.food-card{display:grid;grid-template-columns:minmax(0,1fr) 110px;grid-template-areas:"main photo" "detail detail" "links links";column-gap:16px;row-gap:0;padding:18px 0 15px;border-bottom:1px solid var(--border-color);align-items:start}
+  .card.food-card.no-photo{grid-template-columns:minmax(0,1fr) 58px}
   .card .card-main{grid-area:main}
-  .card .ph{grid-area:photo;aspect-ratio:1;width:100%;height:auto;align-self:start;margin:0;}
-  .card.no-photo .ph{border-radius:3px;outline:0}
+  .card .ph{grid-area:photo;aspect-ratio:1;border-radius:var(--radius);align-self:start;margin:0}
+  .card.no-photo .ph{border-radius:4px}
   .card.no-photo .ph .ini{font-size:24px}
   .card.no-photo .ph .cu{display:none}
-  .card h2{margin:0;font-size:20px;line-height:1.35}
-  .card .meta{margin-top:5px;font-size:12px;column-gap:10px}
-  .card .mentions{margin-top:5px;font-size:12px}
-  .card .sig{margin:8px 0 0;font-size:13px;line-height:1.6}
-  .card .detail{grid-area:detail;min-width:0}
-  .card .desc{font-size:14px;margin:10px 0 0;line-height:1.65;-webkit-line-clamp:3}
+  .card h2{font-size:20px;margin:0;font-weight:600}
+  .card .meta{font-size:12px;column-gap:10px;margin-top:5px}
+  .card .mentions{font-size:12px;margin-top:5px}
+  .card .sig{font-size:13px;margin-top:7px}
+  .card .detail{grid-area:detail}
+  .card .desc{font-size:14px;margin:9px 0 0}
   .card .links{grid-area:links;margin-top:1px}
-  .card .more{min-height:44px}
   .card:last-child{border-bottom:0}
-  #map{height:48dvh;min-height:280px;margin-top:5px}
-  .skeleton{aspect-ratio:unset;height:110px;margin-bottom:12px}
-  footer{margin-top:40px}
+  #map{height:48dvh;min-height:280px;margin-top:4px}
+  .skeleton{min-height:110px;aspect-ratio:unset;margin:8px 0}
+  footer{margin-top:32px}
 }
 @media(max-width:350px){
-  main{padding-inline:14px}
-  .card{grid-template-columns:minmax(0,1fr) 88px;column-gap:12px}
+  main{padding-inline:13px}
+  h1{font-size:26px}
+  .seg .btn{min-width:49px;padding:0 6px}
+  .seg .icon{width:14px;height:14px}
+  .card.food-card{grid-template-columns:minmax(0,1fr) 90px;column-gap:12px}
   .card h2{font-size:18px}
-  .tabs{gap:10px}
+  .tabs.tabs-border{gap:10px}
   .card .links{gap:0 12px}
 }
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<!--
+Icon paths: Lucide, ISC license; some paths derived from Feather, MIT license.
+Copyright (c) 2026 Lucide Icons and Contributors
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+Copyright (c) 2013-present Cole Bemis
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-->
+<svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6zM9 3v15M15 6v15"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M3 16l4 4 4-4M7 20V4M11 4h10M11 9h7M11 14h4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+</svg>
 <main>
   <header>
-    <div>
-      <h1 class="serif">脆饭地图</h1>
-      <p class="sub" id="sub">Threads 餐厅推荐</p>
-    </div>
-    <div class="seg" role="group" aria-label="视图切换">
-      <button type="button" id="v-list" aria-pressed="true">列表</button>
-      <button type="button" id="v-map" aria-pressed="false">地图</button>
+    <div><h1 class="serif">脆饭地图</h1><p class="sub" id="sub">Threads 餐厅推荐</p></div>
+    <div class="seg join" role="group" aria-label="视图切换">
+      <button type="button" class="btn btn-ghost join-item" id="v-list" aria-pressed="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"></use></svg><span>列表</span></button>
+      <button type="button" class="btn btn-ghost join-item" id="v-map" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-map"></use></svg><span>地图</span></button>
     </div>
   </header>
-
   <div class="filters">
-    <div class="search">
-      <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-      <input id="q" type="search" autocomplete="off" placeholder="搜店名、菜名或区域" aria-label="搜店名或菜名">
-      <button type="button" id="q-clear" hidden>清除</button>
+    <div class="search input"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+      <input id="q" type="search" autocomplete="off" placeholder="搜店名、菜名或区域" aria-label="搜店名、菜名或区域">
+      <button type="button" class="btn btn-ghost btn-square" id="q-clear" aria-label="清除搜索" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg></button>
     </div>
-    <nav class="tabs" id="tabs" aria-label="城市"></nav>
-    <div class="chips" id="chips" aria-label="菜系筛选"></div>
+    <nav class="tabs tabs-border" id="tabs" aria-label="城市"></nav>
+    <div class="filter-options">
+      <label class="control-label" id="cuisine-control"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-filter"></use></svg><select id="cuisine-select" class="select select-ghost" aria-label="菜系筛选"><option value="全部">全部菜系</option></select></label>
+      <label class="control-label"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sort"></use></svg><select id="sort" class="select select-ghost" aria-label="排序"><option value="mentions">提及次数</option><option value="name">店名</option></select></label>
+    </div>
   </div>
-
-  <div class="sort-row"><p class="count" id="count" aria-live="polite">正在加载餐厅…</p><select id="sort" aria-label="排序"><option value="mentions">提及次数</option><option value="name">店名</option></select></div>
+  <p class="count" id="count" aria-live="polite">正在加载餐厅…</p>
   <div id="map" aria-label="地图"></div>
   <p class="mapnote" id="mapnote" hidden></p>
   <section class="grid" id="grid" aria-label="餐厅列表"></section>
-  <button type="button" id="load-more" hidden>加载更多</button>
-  <div class="empty" id="empty" hidden>
-    <p class="t serif">这个筛选下没有店</p>
-    <p>换个城市，或清空搜索试试。</p>
-  </div>
-
-  <footer>
-    <button type="button" id="dl">下载餐厅列表</button>
-  
-  </footer>
+  <button type="button" class="btn btn-outline" id="load-more" hidden>加载更多</button>
+  <div class="empty" id="empty" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg><p class="t serif">没有找到餐厅</p><p>换个筛选条件，或清空搜索。</p></div>
+  <footer><button type="button" class="btn btn-ghost" id="dl"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>下载餐厅列表</button></footer>
 </main>
-
 <script>
 const CITY_ORDER = ["北京","上海","杭州","成都","广州","郑州","大连","纽约","首尔","东京","加州湾区"];
 const CAKE = "面包甜品";
@@ -263,7 +236,7 @@ function observePhotos(){
       const src=r.photo || (photoIndex[key] ? (await shard(photoIndex[key]))[key] : "");
       if(!el.isConnected || !src || !/^(?:photos\/[^?#]+|data:image\/(?:jpeg|png|webp);base64,)/.test(src))return;
       const img=new Image();img.alt=r.name+" 实拍";img.decoding="async";
-      img.onload=()=>{if(el.isConnected){el.replaceChildren(img);el.closest(".card")?.classList.remove("no-photo")}};img.src=src;
+      img.onload=()=>{if(el.isConnected){el.replaceChildren(img);el.closest(".card")?.classList.remove("no-photo")}};img.onerror=()=>{if(el.isConnected)el.closest(".card")?.classList.add("no-photo")};img.src=src;
     }catch{}
   };
   if("IntersectionObserver" in window){
@@ -275,17 +248,18 @@ function observePhotos(){
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const enc = encodeURIComponent;
+const icon = name => `<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-${name}"></use></svg>`;
 
 function links(r) {
   const out = [];
   const dp = DIANPING_CITY_ID[r.city];
   if (dp != null) {
-    out.push(`<a href="https://www.dianping.com/search/keyword/${dp}/0_${enc(r.name)}" target="_blank" rel="noopener" aria-label="在大众点评查看 ${esc(r.name)}">大众点评</a>`);
-    out.push(`<a href="https://uri.amap.com/search?keyword=${enc(r.name + " " + r.city)}" target="_blank" rel="noopener" aria-label="在高德地图打开 ${esc(r.name)}">高德地图</a>`);
+    out.push(`<a class="link" href="https://www.dianping.com/search/keyword/${dp}/0_${enc(r.name)}" target="_blank" rel="noopener" aria-label="在大众点评查看 ${esc(r.name)}">大众点评</a>`);
+    out.push(`<a class="link" href="https://uri.amap.com/search?keyword=${enc(r.name + " " + r.city)}" target="_blank" rel="noopener" aria-label="在高德地图打开 ${esc(r.name)}">高德地图</a>`);
   } else {
-    out.push(`<a href="https://www.google.com/maps/search/?api=1&query=${enc(`${r.name} ${r.area} ${r.city}`.trim())}" target="_blank" rel="noopener" aria-label="在 Google Maps 打开 ${esc(r.name)}">Google Maps</a>`);
+    out.push(`<a class="link" href="https://www.google.com/maps/search/?api=1&query=${enc(`${r.name} ${r.area} ${r.city}`.trim())}" target="_blank" rel="noopener" aria-label="在 Google Maps 打开 ${esc(r.name)}">Google Maps</a>`);
   }
-  out.push(`<a href="https://maps.apple.com/?q=${enc(r.name + " " + r.city)}" target="_blank" rel="noopener" aria-label="在 Apple 地图打开 ${esc(r.name)}">Apple 地图</a>`);
+  out.push(`<a class="link" href="https://maps.apple.com/?q=${enc(r.name + " " + r.city)}" target="_blank" rel="noopener" aria-label="在 Apple 地图打开 ${esc(r.name)}">Apple 地图</a>`);
   return out.join("");
 }
 
@@ -307,10 +281,10 @@ function renderTabs() {
   const counts = Object.create(null);
   for (const r of ALL) counts[r.city] = (counts[r.city] || 0) + 1;
   const cake = ALL.filter((r) => category(r) === CAKE).length;
-  const tabs = ["全部", ...CITY_ORDER.filter((c) => counts[c]), ...Object.keys(counts).filter(c=>!CITY_ORDER.includes(c)), "脆糕"];
+  const tabs = ["全部", "脆糕", ...CITY_ORDER.filter((c) => counts[c]), ...Object.keys(counts).filter(c=>!CITY_ORDER.includes(c))];
   $("tabs").innerHTML = tabs.map((c) => {
     const n = c === "全部" ? ALL.length : c === "脆糕" ? cake : counts[c];
-    return `<button type="button" data-city="${esc(c)}" aria-pressed="${city === c}"><span class="lbl">${esc(c)}<span class="n">${n}</span></span></button>`;
+    return `<button type="button" class="tab ${city===c?"tab-active":""}" data-city="${esc(c)}" aria-pressed="${city === c}"><span class="lbl">${esc(c)}<span class="n">${n}</span></span></button>`;
   }).join("");
   for (const b of $("tabs").querySelectorAll("button")) b.onclick = () => {
     city = b.dataset.city; cuisine = "全部";
@@ -322,23 +296,23 @@ function renderTabs() {
 function renderChips() {
   const m = new Map();
   for (const r of inCity()) if (r.cuisine) m.set(category(r), (m.get(category(r)) || 0) + 1);
-  const list = [...m.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
-  if (cuisine !== "全部" && !list.includes(cuisine)) cuisine = "全部";
-  const el = $("chips");
-  if (list.length <= 1 || city === "脆糕") { el.innerHTML = ""; el.style.display = "none"; return; }
-  el.style.display = "";
-  el.innerHTML = ["全部", ...list].map((c) =>
-    `<button type="button" data-c="${esc(c)}" aria-pressed="${cuisine === c}">${esc(c)}</button>`).join("");
-  for (const b of el.querySelectorAll("button")) b.onclick = () => { cuisine = b.dataset.c; render(); };
+  const list = [...m.entries()].sort((a,b)=>b[1]-a[1]).map(([c])=>c);
+  if(cuisine!=="全部"&&!list.includes(cuisine))cuisine="全部";
+  const el=$("cuisine-select");
+  el.innerHTML=["全部",...list].map(c=>`<option value="${esc(c)}">${c==="全部"?"全部菜系":esc(c)}</option>`).join("");
+  el.value=cuisine;
+  el.disabled=city==="脆糕"||list.length<=1;
+  $("cuisine-control").hidden=el.disabled;
+  $("cuisine-control").parentElement.style.justifyContent=el.disabled?"flex-end":"space-between";
 }
-
+$("cuisine-select").onchange=e=>{cuisine=e.target.value;render()};
 function card(r, i) {
   const hasPhoto = Boolean(r.photo || photoIndex[r.city+"|"+r.name]);
   const photo = `<button type="button" class="ph ph-empty" data-pin="${i}" data-photo="${i}" aria-label="${mappable(r) ? "在地图上查看" : "位置未确认"} ${esc(r.name)}" ${mappable(r)?"":"disabled"}><span class="ini serif">${esc(r.name.slice(0, 1))}</span><span class="cu">${esc(category(r))}</span></button>`;
   const meta = [city === "全部" || city === "脆糕" ? r.city : null, r.area || "区域未确认", category(r)].filter(Boolean);
   const long = Boolean(r.description);
   const legacy = r.count_status==="legacy_unverified"||r.verified_mentions==null;
-  return `<article class="card ${hasPhoto?"":"no-photo"}" id="card-${i}">
+  return `<article class="card food-card ${hasPhoto?"":"no-photo"}" id="card-${i}">
     ${photo}
     <div class="card-main">
       <h2 class="serif">${esc(r.name)}</h2>
@@ -348,7 +322,7 @@ function card(r, i) {
     </div>
     <div class="detail">
       ${r.description ? `<p class="desc" id="desc-${i}">${esc(r.description)}</p>` : ""}
-      ${long ? `<button type="button" class="more" data-more="${i}" aria-expanded="false">展开</button>` : ""}
+      ${long ? `<button type="button" class="more btn btn-ghost" data-more="${i}" aria-expanded="false"><span>展开</span>${icon("chevron-down")}</button>` : ""}
     </div>
     <div class="links">${links(r)}</div>
   </article>`;
@@ -368,7 +342,7 @@ function renderMap(list) {
   if (!map) {
     map = L.map(el, {scrollWheelZoom: false});
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19,
+      attribution: '&copy; <a class="link" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19,
     }).addTo(map);
   }
   if(cluster){map.removeLayer(cluster);cluster=null;}
@@ -377,7 +351,7 @@ function renderMap(list) {
     cluster=L.markerClusterGroup({chunkedLoading:false,showCoverageOnHover:false,iconCreateFunction:c=>L.divIcon({html:String(c.getChildCount()),className:"cluster-dot",iconSize:[38,38]})}).addTo(map);
   }
   markers = pinned.map(({r, i}) => {
-    const m = L.marker([r.lat, r.lng],{opacity:exact(r)?1:.65}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.area || r.city)}　${esc(category(r))}${exact(r)?"":"<br>位置未确认"}`);
+    const m = L.marker([r.lat, r.lng],{opacity:exact(r)?1:.72,icon:L.divIcon({html:icon("pin"),className:"map-pin",iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-29]})}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.area || r.city)}　${esc(category(r))}${exact(r)?"":"<br>位置未确认"}`);
     (cluster||map).addLayer(m);
     m.on("click",()=>{if(i>=pageSize){pageSize=Math.ceil((i+1)/24)*24;renderCards(list)}document.getElementById("card-"+i)?.scrollIntoView({behavior:motion(),block:"center"})});
     m._idx = i;
@@ -389,11 +363,10 @@ function renderMap(list) {
 
 function render(reset=true) {
   if(reset)pageSize=24;
-  const focused=document.activeElement, tabScroll=$("tabs").scrollLeft, chipScroll=$("chips").scrollLeft;
+  const focused=document.activeElement, tabScroll=$("tabs").scrollLeft;
   renderTabs(); renderChips();
-  $("tabs").scrollLeft=tabScroll;$("chips").scrollLeft=chipScroll;
+  $("tabs").scrollLeft=tabScroll;
   if(focused?.dataset?.city)$("tabs").querySelector("[aria-pressed=true]")?.focus({preventScroll:true});
-  if(focused?.dataset?.c)$("chips").querySelector("[aria-pressed=true]")?.focus({preventScroll:true});
   const list = shown(); activeList=list;
   $("count").textContent = `${city} ${list.length} 家`;
   renderCards(list);
@@ -409,13 +382,13 @@ window.addEventListener("resize",updateMoreButtons);
 function renderCards(list){
   $("grid").innerHTML = list.slice(0,pageSize).map(card).join("");
   $("load-more").hidden=list.length<=pageSize;
-  $("load-more").textContent="加载更多（"+Math.min(pageSize,list.length)+"/"+list.length+"）";
+  $("load-more").innerHTML="加载更多（"+Math.min(pageSize,list.length)+"/"+list.length+"）"+icon("chevron-down");
   observePhotos();
   requestAnimationFrame(updateMoreButtons);
   $("empty").hidden = list.length > 0;
   for (const b of document.querySelectorAll("[data-more]")) b.onclick = () => {
     const d = $("desc-" + b.dataset.more), open = d.classList.toggle("open");
-    b.textContent = open ? "收起" : "展开"; b.setAttribute("aria-expanded", String(open));
+    b.querySelector("span").textContent = open ? "收起" : "展开"; b.setAttribute("aria-expanded", String(open));
   };
   for (const el of document.querySelectorAll("[data-pin]")) el.onclick = () => {
     const i = Number(el.dataset.pin), r = list[i];
@@ -473,6 +446,8 @@ getJSON("data.json").then(data=>{
   ALL=data;
   $("sub").textContent=`${ALL.length} 家餐厅`;
   render();
+  const selectedTab=$("tabs").querySelector("[aria-pressed=true]");
+  if(selectedTab){const nav=$("tabs"),a=selectedTab.getBoundingClientRect(),b=nav.getBoundingClientRect();if(a.right>b.right)nav.scrollLeft+=a.right-b.right+12;}
   getJSON("photo-index.json").then(idx=>{photoIndex=idx;for(const el of document.querySelectorAll("[data-photo]")){const r=activeList[Number(el.dataset.photo)];if(r&&(r.photo||photoIndex[r.city+"|"+r.name]))el.closest(".card")?.classList.remove("no-photo")}observePhotos()}).catch(()=>{});
 }).catch(()=>{$("grid").innerHTML="";$("count").textContent="没能加载餐厅列表，刷新试试。"});
 </script>
