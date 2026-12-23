@@ -1,41 +1,73 @@
 # 脆饭地图 · 公开只读版
 
-原始快照 11 城 265 家。所有原有餐厅、短链和照片分片保留，本次不增加未经确认的店。
+Threads 上被反复推荐的餐厅（脆饭）与面包甜品（脆糕），11 城共 264 家：
+上海 68、广州 23、加州湾区 23、成都 22、东京 20、北京 20、杭州 20、
+纽约 18、首尔 18、大连 17、郑州 15。只提及一次且推荐帖/评论赞数少于 10 的不收录。
+
+卡片上显示推荐人：@用户名（链到 Threads 原帖短链）+ 推荐人本人的原文，
+逐字呈现、不改写不总结。这是 2026-12-24 维护者确认的口径，推荐人信息随
+公开仓库一并公开。
+
+## 界面
+
+- **列表 / 地图彻底分割**：列表 tab 罗列卡片；地图 tab 整页全屏地图、
+  锁滚动、没有卡片列表，筛选是地图浮层，点中店铺才显示信息面板。
+- **地图**：MapLibre GL 单引擎地球投影，城市聚合气泡 → flyTo 飞入城市
+  街道图 → 店铺照片标记（聚合点可展开）。地球层是打包进应用的世界陆地
+  轮廓自绘（`src/land.js`，Natural Earth 110m），不依赖外部样式/字体请求；
+  街道级是免 API key 的 OpenStreetMap 系栅格瓦片多源回退
+  （tile.openstreetmap.org → tile.openstreetmap.de → HOT），探测验内容后
+  才叠加，全部不可达时陆地骨架与标记照常可见可点。坐标未逐家核实，
+  导航请按店名搜索（卡片外链即按店名）。
+- **卡片**：soft glass 磨砂卡、右侧方图（无图首字小方块）、mention hearts、
+  等宽图标动作行（美团 / 大众点评 / 高德 / Apple，海外 Google + Apple，
+  手机优先唤起 App、未安装回退网页）、吸顶毛玻璃筛选（搜索 pill +
+  城市 pill 页签 + 菜系/排序下拉）、多词搜索（含推荐人 @用户名与原文）、
+  24 家分页。没有删除按钮，公开站没有任何写入接口或密钥。
+
+## 数据与照片
+
+- `data.json`：264 家。每家字段：name / city / area / cuisine / signature /
+  description / mentions / photo / lat / lng / address / sources
+  （Threads 短链）/ recommenders（[{name, username, text, source, via,
+  likes}]，text 为推荐人原文）。广州「牡丹楼」经核查为谐音梗，已移除且
+  不在数据内。
+- 照片共 171 张：`photo-index.json`（城市|店名 → 分片号）+
+  `photos-1.json` … `photos-8.json` 分片（data URI），前端进入视口附近
+  才加载对应分片。`data.json` 里 `photo: ""` 表示照片在分片里，
+  `photo: null` 表示无图（93 家，首字占位 + 大众点评外链看图）。
+  本次新增 25 张本店实拍（photos-7/8 分片）。
+- 更新数据时须同步更新 photo-index 与分片；构建脚本会校验索引与分片一致。
 
 ## 部署
 
-- GitHub Pages 分支根目录：仍可直接部署；首屏只加载 data.json，照片按需读取 photo-index.json 对应的分片。更新旧格式分片时须同步更新索引。
-- 推荐构建：Python 3.10+，执行 `python3 scripts/build.py`，发布 `dist/`。照片按内容哈希转为独立二进制资源，不再请求分片。构建不联网，不生成或替换照片。Vercel 已提供 vercel.json，项目输出目录 dist。
-- GitHub Pages 自定义 Actions 构建：checkout → python3 scripts/build.py → 上传 dist 为 Pages artifact → deploy-pages（Settings → Pages → Source 选 GitHub Actions）。不要同时启用两种 Pages 部署。
-- 本地：`python3 -m http.server 8000 -d dist`；测试 `python3 -m unittest discover -s scripts -v`。
+- 推荐构建：Node 22 + Python 3.10+，`npm ci && npm run build`，发布 `dist/`。
+  构建分两步：`python3 scripts/build.py` 把照片分片转成独立二进制文件
+  （`dist/photos/<hash>.jpg`，不再请求分片）并写出构建版 `dist/data.json`；
+  随后 `vite build` 打包前端（`base: './'`，可部署在子路径）。构建不联网、
+  不生成或替换照片。Vercel 已提供 `vercel.json`，输出目录 `dist`。
+- GitHub Pages：用自定义 Actions 构建（checkout → setup node/python →
+  `npm ci` → `npm run build` → 上传 `dist` 为 Pages artifact →
+  deploy-pages，Settings → Pages → Source 选 GitHub Actions）。
+  不要再用分支根目录直接部署：源码是 JSX，需要构建。
+- 本地：`npm run dev`，或构建后 `python3 -m http.server 8000 -d dist`；
+  测试 `python3 -m unittest discover -s scripts -v`。
+  CI（`.github/workflows/validate.yml`）跑单测 + 构建 + 产物校验。
 
-## 数据质量和内部版同步
+## 数据管道（scripts/）
 
-旧记录没有逐条推荐事件和点赞证据。迁移脚本只补充 max_likes=null、count_status=legacy_unverified、precision=unconfirmed，不改原始字段。检测共享且无区域/地址的坐标，仅隐藏地图落点，不删除餐厅。精度应由核实后的证据明确写为 exact / area / city；city 不落餐厅针。原有分片仅表示已有对应图片，不证明所有照片版权或真实性已重新核验。
+`scripts/` 与 `.github/` 沿用既有版本：
 
-`python3 scripts/migrate.py data.json migrated.json`（独立输出，避免覆盖原数据）。
+- `build.py`：如上，照片分片 → 独立文件，校验来源短链格式与图片签名。
+- `migrate.py`：保守元数据迁移（max_likes / precision / count_status
+  缺省值），不编造精确坐标或点赞。构建版 data.json 会带上这些字段，
+  前端不依赖它们隐藏店铺。
+- `merge.py`：只接受人工批准的最小化证据合并（不联网），同一来源重复
+  不增加提及，黑名单店铺不回加；新店字段留空、不推测照片/地址/菜系。
+  注意它合并的是提及证据，不产出 recommenders——推荐人原文来自维护者
+  的采集导出，更新快照时单独合并进 data.json。
+- `discover.py` / `test_merge.py`：候选发现与合并器单测。
 
-私有 DB 是唯一权威数据源，公开仓库只接收审过的快照。内部代码未在本仓库，以下为接口契约，不是已配置的 DB 同步任务。
-
-### 每周管道
-
-1. Meta Threads 官方 keyword_search (RECENT)；TOP 用于低频回补。按城市、脆饭/脆糕/面包/甜品和菜系组合。每个查询记录水位、上次成功时间、重扫最近 7 天；仅成功完成后推进水位；遇 429 按 Retry-After 停止/退避。API 未授权的第三方评论区通过用户授权提交/人工核对，不绕访问限制。不要记录推荐人的账号或原始帖子正文。
-2. OCR/视觉：仅对有权处理的帖内截图临时本地提取店名/商圈，裁除人物、昵称、handle；OCR 与分享链接标题只是候选；无法确认店名、城市、分店和正向语境就进入人工审核，不入公开库。不把截图当店铺照片。
-3. 单位是一个独立推荐帖或回复的短链，不是父帖。重复命中同短链只算一次；点赞取该条本身，不借父帖点赞；未知为 null。两条不同的正向证据或一条本身 >=10 赞。无法区分推荐者时不能声称不同用户。已有历史 mentions 不盲加，verified_mentions 单列，旧数保留直到回溯可核验。
-4. 异名候选通过 NFKC、空格/大小写归一、城市、已确认地址、距离及人工确认。共享坐标不代表同店；不同分店不自动合并；私有 aliases 表只保存审核过的同店映射。设备地理坐标采用 WGS84；高德外链仍用店名城市搜索。Nominatim 仅在维护者知情并承担其 [政策](https://operations.osmfoundation.org/policies/nominatim/) 时使用；周期性批量优先自托管/商用服务，缓存、单线程、定时任务最多每分钟 4 请求，保留 OSM attribution，禁止前端批量查询。无法确认地址/坐标留空。
-5. 照片优先店家授权素材、推荐者明确授权、自己拍摄、开放许可且同店同城可核对的图片；保存私有 provenance（许可、核验日期、店铺地址及内容哈希），许可要求署名时选择不含推荐者身份的授权方式或不发布。缩略图可用 WebP/AVIF 后保留合规源文件；不盗链点评/美团/小红书，不从泛图搜索猜图。既有照片待逐张核验。
-6. 私有库先写 evidence（source+canonical restaurant 唯一），原子事务中查 blacklist，再发布。删除/撤销与拉取共用事务锁；别名也需查黑名单。负面/分化进入人工复核、冻结对外发布。流水线不得把私有 ledger/blacklist/raw data 上传到公开 GitHub。
-
-### 已实现的 reviewed evidence 合并器
-
-`scripts/merge.py` 不联网，只接受人工批准的最小化数据。私有 batch/ledger 为 JSON 数组，每条允许 name, city, source（threads.net/t/短链）, likes（非负整数或 null）, sentiment（positive/negative/mixed/unknown）, reviewed=true。私有 blacklist 数组仅 name/city；可选 aliases 对象为规范化 city|name -> city|name。同一来源重复/同一批次重试不会增加提及；只允许明确确认的别名；不推测照片、地址、菜系、描述。
-
-```sh
-python3 scripts/merge.py --snapshot data.json --ledger .private/ledger.json --batch .private/reviewed.json --blacklist .private/blacklist.json --out .private/next.json --ledger-out .private/next-ledger.json --report .private/report.json
-```
-
-私有集成方必须审阅 report（尤其既有店的负面/分化），补分类和合法照片，检查别名/分店及地址，再决定是否发布 next.json；不能将 output 自动无条件覆盖线上。新店允许未分类、不确定字段留空。更新时从 DB 导出字段白名单，运行构建与测试，核对新增/删除/缺图统计后创建公开 PR。内部定时任务用私有服务器凭据和低权限 GitHub App token，只能写快照分支。公开站没有任何写入接口或密钥。暂未取得内部数据库代码或 Meta token，因此不伪造 API 自动拉取能力。
-
-## 增长
-
-保留城市动态扩展，脆糕跨城专题采用菜系归一（原始字段不改），默认历史提及排序。郑州、大连、首尔优先搜当地多语言食物名和脆糕关键词；不能为了覆盖率放宽阈值。热度排序等可审核点赞覆盖足够后再启用。
+私有库是权威数据源，公开仓库只接收审过的快照。坐标经 OpenStreetMap
+Nominatim 等来源核对到区域级，未确认的留空；照片为公开来源核对过的
+本店图，未逐张复核版权，权利人有异议可联系维护者移除。
