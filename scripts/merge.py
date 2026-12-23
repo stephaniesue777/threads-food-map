@@ -75,12 +75,14 @@ def merge(rows, ledger, batch, blacklist, aliases=None):
         if len(positive)<2 and (most is None or most<10):
             report["review"].append({"key":k,"reason":"insufficient evidence"})
             continue
-        e=positive[0]
-        name,city=e["name"],e["city"]
-        if canonical(key(name,city))!=key(name,city):
+        # Alias-first ordering must not reject a confirmed canonical name:
+        # search the whole group for canonical-name evidence before review.
+        e=next((x for x in positive if key(x["name"],x["city"])==k),None)
+        if e is None:
             report["review"].append({"key":k,"reason":"canonical name not confirmed"});continue
+        name,city=e["name"],e["city"]
         # Possible branch/alias matches must be reviewed separately, not guessed.
-        existing[k]={"name":name,"city":city,"area":"","cuisine":"未分类","signature":"","description":"","mentions":len(positive),"max_likes":most,"verified_mentions":len(positive),"verified_max_likes":most,"photo":None,"lat":None,"lng":None,"address":"","precision":"unconfirmed","sources":urls}
+        existing[k]={"name":name,"city":city,"area":"","cuisine":"未分类","signature":"","description":"","mentions":len(positive),"max_likes":most,"verified_mentions":len(positive),"verified_max_likes":most,"count_status":"verified","photo":None,"lat":None,"lng":None,"address":"","precision":"unconfirmed","sources":urls}
         report["added"].append(k)
     result=[r for k,r in existing.items() if k not in blocked]
     return result,[e for by_url in grouped.values() for e in by_url.values()],report
