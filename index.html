@@ -106,7 +106,23 @@ h1{font-size:35px;line-height:1.18;font-weight:600;letter-spacing:-.02em;margin:
 #load-more.btn{display:flex;margin:32px auto 0;background:var(--surface);border:1px solid var(--border-color);color:var(--text);border-radius:var(--radius);font-size:14px;gap:8px;padding:0 20px}
 footer{display:flex;justify-content:center;margin-top:46px}
 footer .btn{gap:7px;background:transparent;border:0;color:var(--dim);font-size:13px}
-@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 22px}}
+@media(min-width:640px){
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;row-gap:0}
+  .card.food-card{display:grid;grid-template-columns:minmax(0,1fr) 132px;grid-template-areas:"main photo" "detail detail" "links links";column-gap:18px;row-gap:0;padding:19px 0 16px;border-bottom:1px solid var(--border-color);align-items:start}
+  .card.food-card.no-photo{grid-template-columns:minmax(0,1fr) 64px}
+  .card .card-main{grid-area:main}
+  .card .ph{grid-area:photo;aspect-ratio:1;align-self:start;margin:0}
+  .card.no-photo .ph .ini{font-size:26px}
+  .card.no-photo .ph .cu{display:none}
+  .card h2{margin:0;font-size:22px}
+  .card .detail{grid-area:detail}
+  .card .links{grid-area:links;margin-top:1px}
+}
+@media(min-width:640px) and (max-width:900px){
+  .grid{gap:0 24px}
+  .card.food-card{grid-template-columns:minmax(0,1fr) 98px;column-gap:12px}
+  .card h2{font-size:20px}
+}
 @media(max-width:639px){
   main{padding:0 18px 48px}
   header{padding:23px 0 14px;gap:8px}
@@ -248,6 +264,7 @@ function observePhotos(){
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const enc = encodeURIComponent;
+const areaLabel = value => String(value ?? "").replace(/\s*[·•・]\s*/g," ").trim();
 const icon = name => `<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-${name}"></use></svg>`;
 
 function links(r) {
@@ -309,7 +326,7 @@ $("cuisine-select").onchange=e=>{cuisine=e.target.value;render()};
 function card(r, i) {
   const hasPhoto = Boolean(r.photo || photoIndex[r.city+"|"+r.name]);
   const photo = `<button type="button" class="ph ph-empty" data-pin="${i}" data-photo="${i}" aria-label="${mappable(r) ? "在地图上查看" : "位置未确认"} ${esc(r.name)}" ${mappable(r)?"":"disabled"}><span class="ini serif">${esc(r.name.slice(0, 1))}</span><span class="cu">${esc(category(r))}</span></button>`;
-  const meta = [city === "全部" || city === "脆糕" ? r.city : null, r.area || "区域未确认", category(r)].filter(Boolean);
+  const meta = [city === "全部" || city === "脆糕" ? r.city : null, areaLabel(r.area) || "区域未确认", category(r)].filter(Boolean);
   const long = Boolean(r.description);
   const legacy = r.count_status==="legacy_unverified"||r.verified_mentions==null;
   return `<article class="card food-card ${hasPhoto?"":"no-photo"}" id="card-${i}">
@@ -351,7 +368,7 @@ function renderMap(list) {
     cluster=L.markerClusterGroup({chunkedLoading:false,showCoverageOnHover:false,iconCreateFunction:c=>L.divIcon({html:String(c.getChildCount()),className:"cluster-dot",iconSize:[38,38]})}).addTo(map);
   }
   markers = pinned.map(({r, i}) => {
-    const m = L.marker([r.lat, r.lng],{opacity:exact(r)?1:.72,icon:L.divIcon({html:icon("pin"),className:"map-pin",iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-29]})}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(r.area || r.city)}　${esc(category(r))}${exact(r)?"":"<br>位置未确认"}`);
+    const m = L.marker([r.lat, r.lng],{opacity:exact(r)?1:.72,icon:L.divIcon({html:icon("pin"),className:"map-pin",iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-29]})}).bindPopup(`<b>${esc(r.name)}</b><br>${esc(areaLabel(r.area) || r.city)}　${esc(category(r))}${exact(r)?"":"<br>位置未确认"}`);
     (cluster||map).addLayer(m);
     m.on("click",()=>{if(i>=pageSize){pageSize=Math.ceil((i+1)/24)*24;renderCards(list)}document.getElementById("card-"+i)?.scrollIntoView({behavior:motion(),block:"center"})});
     m._idx = i;
