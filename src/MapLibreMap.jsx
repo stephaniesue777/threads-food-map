@@ -149,12 +149,20 @@ const REP_ICON_EXPR = [
     "place-",
     ["to-string", ["case", ["<", ["get", "rep"], 0], ["*", -1, ["get", "rep"]], ["-", ["get", "rep"], 100000]]],
 ];
+/* 展示层坐标微抖：不少店只有区中心坐标、多家同点叠成一坨。
+   按 id 确定性散开约 40–90m（黄金角螺旋），只影响标记展示，
+   原始坐标/导航链接不动；同点店在街道级能彼此分开。 */
+function jittered(p) {
+    const angle = (p.id * 2.399963) % (Math.PI * 2);
+    const r = 0.00035 + ((p.id * 37) % 10) * 0.00006;
+    return [p.lng + Math.cos(angle) * r, p.lat + Math.sin(angle) * r * 0.85];
+}
 function placesGeoJson(places) {
     return {
         type: "FeatureCollection",
         features: places.map((p) => ({
             type: "Feature",
-            geometry: { type: "Point", coordinates: [p.lng, p.lat] },
+            geometry: { type: "Point", coordinates: jittered(p) },
             properties: { id: p.id, name: p.name, category: p.category || "脆饭", rep_key: repKey(p) },
         })),
     };
@@ -190,8 +198,8 @@ function graticuleGeoJson() {
    远看小圆点（z<11 约 25px）、中看照片（42px）、近看大照片+菜系标签
    （z≥13 约 52px + label 层）。icon 本体 120×136 canvas、pixelRatio 2，
    显示 60×68，圆形照片直径 46px（icon-size 1 时）。 */
-const PLACE_ICON_SIZE = ["interpolate", ["linear"], ["zoom"], 5, 0.5, 11, 0.55, 12, 0.95, 13, 1.14, 18, 1.14];
-const CLUSTER_ICON_SIZE = ["interpolate", ["linear"], ["zoom"], 5, 0.82, 11, 0.98, 14, 1.12, 18, 1.12];
+const PLACE_ICON_SIZE = ["interpolate", ["linear"], ["zoom"], 5, 0.42, 11, 0.45, 12, 0.68, 13, 0.88, 15, 1.05, 18, 1.05];
+const CLUSTER_ICON_SIZE = ["interpolate", ["linear"], ["zoom"], 5, 0.7, 11, 0.8, 14, 0.95, 18, 0.95];
 function inlineStyle(dark, places, cities, projection = "globe") {
     const sea = dark ? "#16222f" : "#d9e7f3";
     const land = dark ? "#33413c" : "#eef2ec";
@@ -235,7 +243,7 @@ function inlineStyle(dark, places, cities, projection = "globe") {
                 data: placesGeoJson(places),
                 cluster: true,
                 clusterMaxZoom: 16,
-                clusterRadius: 28,
+                clusterRadius: 50,
                 clusterProperties: { rep: ["min", ["get", "rep_key"]] },
             },
         },
@@ -330,10 +338,12 @@ function inlineStyle(dark, places, cities, projection = "globe") {
                 filter: ["!", ["has", "point_count"]],
                 minzoom: 13,
                 layout: {
-                    ...symbolBase,
+                    /* 标签参与碰撞检测：挤在一起时自动隐藏，不再糊成一片 */
+                    "icon-allow-overlap": false,
+                    "icon-ignore-placement": false,
                     "icon-image": ["concat", "label-", ["get", "category"]],
                     "icon-anchor": "bottom",
-                    "icon-offset": [0, -72],
+                    "icon-offset": [0, -62],
                 },
             },
             {
@@ -939,6 +949,7 @@ export function MapLibreMap({ cities, places, command, selectedId, onPickCity, o
     const runCommandRef = useRef(null);
     const syncRef = useRef(null);
     const clearSpiderRef = useRef(null);
+    const clearDrawerRef = useRef(null);
     const ensureIconsRef = useRef(null);
     const applySelectedRef = useRef(null);
     /* 地图搭建（只跑一次）：内联样式单引擎 globe 投影，放大自动融合成街道平面图。
@@ -1147,6 +1158,7 @@ export function MapLibreMap({ cities, places, command, selectedId, onPickCity, o
             }
         };
         const clearSpider = () => {
+            clearDrawerRef.current?.();
             spiderItems = [];
             spiderCenter = null;
             spiderLayer.replaceChildren();
@@ -1160,8 +1172,8 @@ export function MapLibreMap({ cities, places, command, selectedId, onPickCity, o
             dot.className = "spider-center";
             spiderLayer.appendChild(dot);
             spiderItems.push({ el: dot, dx: 0, dy: 0 });
-            const ring1 = places.slice(0, 16);
-            const ring2 = places.slice(16, 40);
+            const ring1 = places.slice(0, 12);
+            const ring2 = [];
             const placeRing = (ring, radius, phase) => {
                 ring.forEach((place, i) => {
                     const angle = phase + (i / Math.max(ring.length, 1)) * Math.PI * 2 - Math.PI / 2;
@@ -1177,14 +1189,48 @@ export function MapLibreMap({ cities, places, command, selectedId, onPickCity, o
                     spiderItems.push({ el, dx, dy });
                 });
             };
-            placeRing(ring1, ring1.length <= 6 ? 56 : 74, 0);
+            placeRing(ring1, ring1.length <= 6 ? 56 : 88, 0);
             if (ring2.length)
                 placeRing(ring2, 124, Math.PI / Math.max(ring2.length, 1));
             syncSpider();
         };
-        /* 聚合点一次到位：直接 fitBounds 到子标记范围（不再一级一级拆）；
-           范围太小/已在街道级则 spiderfy 扇形展开，一次点击必达可点标记。
-           保留当前 bearing/pitch，展开不打断用户的旋转/倾斜视角。 */
+        /* 底部抽屉：街道级仍挤成一簇且 >12 家时，列表选店，
+           不再扇形展开几十个气泡糊满屏。 */
+        const drawer = document.createElement("div");
+        drawer.className = "cluster-drawer";
+        drawer.hidden = true;
+        map.getContainer().appendChild(drawer);
+        const closeDrawer = () => { drawer.hidden = true; drawer.replaceChildren(); };
+        clearDrawerRef.current = closeDrawer;
+        const openDrawer = (places) => {
+            closeDrawer();
+            const head = document.createElement("div");
+            head.className = "cluster-drawer-head";
+            head.innerHTML = `<span>这一带 ${places.length} 家</span>`;
+            const close = document.createElement("button");
+            close.type = "button"; close.textContent = "关闭"; close.className = "cluster-drawer-close";
+            close.addEventListener("click", closeDrawer);
+            head.appendChild(close);
+            drawer.appendChild(head);
+            const list = document.createElement("div");
+            list.className = "cluster-drawer-list";
+            for (const place of places) {
+                const row = document.createElement("button");
+                row.type = "button"; row.className = "cluster-drawer-row";
+                row.innerHTML = place.photo
+                    ? `<img src="${place.photo}" alt="" loading="lazy"><span><b></b><small></small></span>`
+                    : `<span class="cluster-drawer-cat">🐱</span><span><b></b><small></small></span>`;
+                row.querySelector("b").textContent = place.name;
+                row.querySelector("small").textContent = [place.category, place.area].filter(Boolean).join(" · ");
+                row.addEventListener("click", () => { closeDrawer(); selectPlace(place); });
+                list.appendChild(row);
+            }
+            drawer.appendChild(list);
+            drawer.hidden = false;
+        };
+        /* 聚合展开：≤12 家且范围小/已街道级 → spiderfy 扇形；
+           >12 家 → 先飞深一级重聚合，街道级仍 >12 → 底部抽屉列表。
+           保留当前 bearing/pitch，不打断旋转/倾斜视角。 */
         let expandingUntil = 0;
         const expandCluster = async (clusterId, coords) => {
             if (Date.now() < expandingUntil)
@@ -1211,10 +1257,27 @@ export function MapLibreMap({ cities, places, command, selectedId, onPickCity, o
                    这种聚合一次点击直接扇形展开全部子标记 */
                 const uniqueCoords = new Set(leafPlaces.map((pl) => `${pl.lng.toFixed(4)},${pl.lat.toFixed(4)}`)).size;
                 const dupCount = leafPlaces.length - uniqueCoords;
-                if (map.getZoom() >= 15 ||
+                const crowded = map.getZoom() >= 15 ||
                     targetZoom >= 15.2 ||
                     (leafPlaces.length <= 24 && targetZoom >= 14.4) ||
-                    (dupCount >= 6 && dupCount / leafPlaces.length >= 0.35)) {
+                    (dupCount >= 6 && dupCount / leafPlaces.length >= 0.35);
+                if (crowded && leafPlaces.length > 12) {
+                    if (map.getZoom() < 15.4) {
+                        /* 飞深重聚合：放大后簇自然拆小 */
+                        clearSpider();
+                        map.easeTo({
+                            center: coords,
+                            zoom: Math.min(16.2, Math.max(map.getZoom() + 1.8, targetZoom)),
+                            duration: reducedMotion() ? 0 : 880,
+                            easing: EASE,
+                            essential: true,
+                        });
+                    } else {
+                        openDrawer(leafPlaces);
+                    }
+                    return;
+                }
+                if (crowded) {
                     spiderfy(leafPlaces, coords);
                     spiderSettlingUntil = Date.now() + 1100;
                     const spiderTargetZoom = Math.min(15.2, Math.max(map.getZoom(), Math.min(15.2, targetZoom), 13.6));
