@@ -1,7 +1,19 @@
-import { useEffect, useRef } from "react";
+/* 必须 default import React：本仓库 Vite 无 plugin-react，JSX 走 classic
+   runtime 编译为 React.createElement，漏 import 会在渲染时抛
+   ReferenceError: React is not defined → 地图进兜底（2026-12-24 真机
+   「地图打不开了」真根因，icons/links/main 都 import 了，唯独这里漏）。 */
+import React, { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+/* worker 必须用打包出的独立文件，不能用默认 bundle 的 blob: worker：
+   iOS 内置浏览器 / WKWebView 可能拦 blob worker，new Worker(blobUrl)
+   同步抛 SecurityError，Map 构造随之失败、整页进兜底（2026-12-24
+   真机「地图打不开了」）。官方 CSP 方式：import csp-worker 文件
+   （Vite ?url 发射为独立 asset）+ setWorkerUrl，覆盖默认 blob URL。 */
+import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-csp-worker.js?url";
 import { LAND_GEOJSON } from "./land.js";
+
+maplibregl.setWorkerUrl(mapWorkerUrl);
 
 /* props: cities [{name,count,lat,lng}]、places [{key,name,lat,lng,photo}]、
    command {nonce,kind:"globe"|"city"|"place",...}、selectedKey（城市|店名）、
@@ -138,6 +150,12 @@ function globeZoom(el) {
   return Math.max(1.1, Math.min(2.6, Math.log2((target * Math.PI) / 512)));
 }
 
+/** 全景 zoom：globe 按球直径，mercator 降级时按世界宽贴合容器宽 */
+function homeZoom(el, projection) {
+  if (projection === "globe") return globeZoom(el);
+  return Math.max(0, Math.min(2, Math.log2(Math.max(el.clientWidth, 256) / 512)));
+}
+
 function angularDistance(aLat, aLng, bLat, bLng) {
   const rad = Math.PI / 180;
   const dLat = (bLat - aLat) * rad;
@@ -174,14 +192,14 @@ function graticuleGeoJson() {
   return { type: "FeatureCollection", features };
 }
 
-function inlineStyle(dark, places) {
+function inlineStyle(dark, places, projection = "globe") {
   const sea = dark ? "#16222f" : "#d9e7f3";
   const land = dark ? "#33413c" : "#eef2ec";
   const coast = dark ? "#5a6f66" : "#a9bda9";
   const grat = dark ? "rgba(150,180,210,0.22)" : "rgba(110,145,180,0.32)";
   return {
     version: 8,
-    projection: { type: "globe" },
+    projection: { type: projection },
     sources: {
       land: { type: "geojson", data: LAND_GEOJSON, attribution: "陆地轮廓 Natural Earth" },
       graticule: { type: "geojson", data: graticuleGeoJson() },
@@ -258,33 +276,75 @@ export function MapLibreMap({
   const commandRef = useRef(command);
   commandRef.current = command;
   const stageRef = useRef("globe");
+  /* 实际生效的投影（构造降级后可能是 mercator） */
+  const projectionRef = useRef("globe");
   const runCommandRef = useRef(null);
   const syncRef = useRef(null);
 
   /* 地图搭建（只跑一次）：内联样式单引擎 globe 投影，放大自动融合成街道平面图。
-     地球/陆地/气泡不依赖任何外部请求；街道瓦片探测成功后才叠加。 */
+     地球/陆地/气泡不依赖任何外部请求；街道瓦片探测成功后才叠加。
+     构造降级链（2026-12-24 真机「地图打不开了」：iPhone 内置浏览器里
+     new Map() 同步抛错被旧 catch 吞掉、直接进兜底）：globe 失败 →
+     mercator 重试（气泡/flyTo 照常，只是全景是平面世界图）→ 再失败关
+     antialias / failIfMajorPerformanceCaveat 并放弃 high-performance
+     GPU 偏好重试。任一成功就正常进地图；全灭才 onUnavailable，并把
+     原始错误打到 console + 附在兜底文案小字里，方便真机截图定位。 */
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    let map;
-    try {
-      map = new maplibregl.Map({
-        container: host,
-        style: inlineStyle(dark, propsRef.current.places),
-        center: GLOBE_CENTER,
-        zoom: globeZoom(host),
-        minZoom: 1,
-        maxZoom: 18,
-        attributionControl: { compact: true },
-        pitchWithRotate: false,
-        touchPitch: false,
-        dragRotate: false,
-      });
-    } catch {
-      propsRef.current.onUnavailable();
+    const attempts = [
+      { label: "globe", projection: "globe" },
+      { label: "mercator", projection: "mercator" },
+      {
+        label: "mercator-lowpower",
+        projection: "mercator",
+        canvasContextAttributes: {
+          antialias: false,
+          failIfMajorPerformanceCaveat: false,
+          powerPreference: "default",
+        },
+      },
+    ];
+    const failures = [];
+    const created = (() => {
+      for (const attempt of attempts) {
+        try {
+          /* 上一次失败可能已往容器里塞了 canvas/控件，清掉再重试 */
+          host.replaceChildren();
+          const instance = new maplibregl.Map({
+            container: host,
+            style: inlineStyle(dark, propsRef.current.places, attempt.projection),
+            center: GLOBE_CENTER,
+            zoom: homeZoom(host, attempt.projection),
+            minZoom: attempt.projection === "globe" ? 1 : 0,
+            maxZoom: 18,
+            attributionControl: { compact: true },
+            pitchWithRotate: false,
+            touchPitch: false,
+            dragRotate: false,
+            ...(attempt.canvasContextAttributes
+              ? { canvasContextAttributes: attempt.canvasContextAttributes }
+              : {}),
+          });
+          if (failures.length) {
+            console.warn(`[cuifan-map] 地图以 ${attempt.label} 降级模式启动`);
+          }
+          return { map: instance, projection: attempt.projection };
+        } catch (err) {
+          console.error(`[cuifan-map] Map 构造失败（${attempt.label}）`, err);
+          failures.push(`${attempt.label}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      return null;
+    })();
+    if (!created) {
+      propsRef.current.onUnavailable(failures.join(" · "));
       return;
     }
+    const map = created.map;
+    const projection = created.projection;
+    projectionRef.current = projection;
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     map.keyboard.disable();
@@ -395,7 +455,11 @@ export function MapLibreMap({
       const center = map.getCenter();
       for (const { el, city } of cityMarkersRef.current.values()) {
         /* 地球背面（与中心角距 > 82°）和放大到城市级后隐藏气泡 */
-        const backside = zoom < 4.8 && angularDistance(center.lat, center.lng, city.lat, city.lng) > 82;
+        /* mercator 降级是平面图，没有背面，气泡全显示 */
+        const backside =
+          projection === "globe" &&
+          zoom < 4.8 &&
+          angularDistance(center.lat, center.lng, city.lat, city.lng) > 82;
         el.style.display = zoom >= 5.5 || backside ? "none" : "";
       }
     };
@@ -521,20 +585,23 @@ export function MapLibreMap({
 
     map.on("load", () => {
       loadedRef.current = true;
-      try {
-        map.setProjection({ type: "globe" });
-      } catch {
-        /* 样式里已声明 globe 投影 */
-      }
-      try {
-        map.setSky({
-          "sky-color": dark ? "#16222f" : "#cfe0ef",
-          "horizon-color": dark ? "#22344a" : "#e8f1f8",
-          "fog-color": dark ? "#16222f" : "#d9e7f3",
-          "atmosphere-blend": 0.55,
-        });
-      } catch {
-        /* 不支持 sky 时忽略，背景层即海色 */
+      /* mercator 降级时不要再切回 globe（那正是构造失败的路径） */
+      if (projection === "globe") {
+        try {
+          map.setProjection({ type: "globe" });
+        } catch {
+          /* 样式里已声明 globe 投影 */
+        }
+        try {
+          map.setSky({
+            "sky-color": dark ? "#16222f" : "#cfe0ef",
+            "horizon-color": dark ? "#22344a" : "#e8f1f8",
+            "fog-color": dark ? "#16222f" : "#d9e7f3",
+            "atmosphere-blend": 0.55,
+          });
+        } catch {
+          /* 不支持 sky 时忽略，背景层即海色 */
+        }
       }
       if (reachable.size === providers.length) pickProvider();
       runCommand(commandRef.current, true);
@@ -564,7 +631,7 @@ export function MapLibreMap({
     function runCommand(cmd, initial = false) {
       const reduce = reducedMotion();
       if (cmd.kind === "globe") {
-        const opts = { center: GLOBE_CENTER, zoom: globeZoom(host), bearing: 0, pitch: 0 };
+        const opts = { center: GLOBE_CENTER, zoom: homeZoom(host, projection), bearing: 0, pitch: 0 };
         if (reduce || initial) map.jumpTo(opts);
         else map.flyTo({ ...opts, duration: 2000, essential: true, curve: 1.25 });
         return;

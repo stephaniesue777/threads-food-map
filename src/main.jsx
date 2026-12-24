@@ -400,6 +400,11 @@ class MapBoundary extends React.Component {
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  componentDidCatch(err) {
+    /* 不吞错：原始异常打 console 并回传父级，兜底文案小字显示 */
+    console.error("[cuifan-map] 地图组件加载/渲染失败", err);
+    this.props.onError?.(err instanceof Error ? err.message : String(err));
+  }
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
   }
@@ -422,6 +427,7 @@ function App() {
   const [mapCommand, setMapCommand] = useState({ nonce: 0, kind: "globe" });
   const [selectedKey, setSelectedKey] = useState(null);
   const [mapUnavailable, setMapUnavailable] = useState(false);
+  const [mapError, setMapError] = useState(null);
   const [tilesState, setTilesState] = useState("pending");
 
   const load = useCallback(() => {
@@ -668,6 +674,22 @@ function App() {
   const mapFallback = (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-6">
       <p className="text-center text-sm text-[var(--dim)]">地图暂时打不开，可以直接选城市看列表：</p>
+      {mapError && (
+        <p className="max-w-full break-all text-center text-[11px] leading-relaxed text-[var(--dim)]">
+          {mapError}
+        </p>
+      )}
+      <button
+        type="button"
+        aria-label="重试打开地图"
+        onClick={() => {
+          setMapError(null);
+          setMapUnavailable(false);
+        }}
+        className="map-chip pressable"
+      >
+        重试地图
+      </button>
       <div className="flex flex-wrap justify-center gap-2">
         {globeCities.map((c) => (
           <button
@@ -696,7 +718,13 @@ function App() {
         <IconDefs />
         <section aria-label="地图" className="map-full">
           {!mapUnavailable ? (
-            <MapBoundary fallback={mapFallback}>
+            <MapBoundary
+              fallback={mapFallback}
+              onError={(reason) => {
+                setMapError(reason);
+                setMapUnavailable(true);
+              }}
+            >
               <Suspense
                 fallback={
                   <div className="flex h-full items-center justify-center">
@@ -716,7 +744,10 @@ function App() {
                     if (stage === "city") setFlyingTo(null);
                   }}
                   onTilesState={setTilesState}
-                  onUnavailable={() => setMapUnavailable(true)}
+                  onUnavailable={(reason) => {
+                    setMapError(reason);
+                    setMapUnavailable(true);
+                  }}
                 />
               </Suspense>
             </MapBoundary>
