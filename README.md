@@ -1,7 +1,7 @@
 # 脆饭地图 · 公开只读版
 
-Threads 上被反复推荐的餐厅（脆饭）与面包甜品（脆糕），11 城共 264 家：
-上海 68、广州 23、加州湾区 23、成都 22、东京 20、北京 20、杭州 20、
+Threads 上被反复推荐的餐厅（脆饭）与面包甜品（脆糕），11 城共 308 家：
+上海 112、广州 23、加州湾区 23、成都 22、东京 20、北京 20、杭州 20、
 纽约 18、首尔 18、大连 17、郑州 15。只提及一次且推荐帖/评论赞数少于 10 的不收录。
 
 卡片上显示推荐人：@用户名（链到 Threads 原帖短链）+ 推荐人本人的原文，
@@ -27,12 +27,12 @@ Threads 上被反复推荐的餐厅（脆饭）与面包甜品（脆糕），11 
 
 ## 数据与照片
 
-- `data.json`：264 家。每家字段：name / city / area / cuisine / signature /
+- `data.json`：308 家。每家字段：name / city / area / cuisine / signature /
   description / mentions / photo / lat / lng / address / sources
   （Threads 短链）/ recommenders（[{name, username, text, source, via,
   likes}]，text 为推荐人原文）。广州「牡丹楼」经核查为谐音梗，已移除且
   不在数据内。
-- 照片共 171 张：`photo-index.json`（城市|店名 → 分片号）+
+- 照片共 178 张：`photo-index.json`（城市|店名 → 分片号）+
   `photos-1.json` … `photos-8.json` 分片（data URI），前端进入视口附近
   才加载对应分片。`data.json` 里 `photo: ""` 表示照片在分片里，
   `photo: null` 表示无图（93 家，首字占位 + 大众点评外链看图）。

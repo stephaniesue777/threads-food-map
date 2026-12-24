@@ -1,5 +1,5 @@
 /* 数据小工具：菜系别名归一、NFKC 搜索归一、区域标签清洗、照片分片懒加载、
-   markdown 列表下载。数据来自同目录 data.json（264 家，含推荐人原文），
+   markdown 列表下载。数据来自同目录 data.json（含推荐人原文），
    照片来自 photo-index.json 指向的 photos-*.json 分片；构建版（scripts/build.py）
    会把照片转成 photos/<hash>.jpg 独立文件并写进 data.json 的 photo 字段，
    两种形态前端都认。 */
@@ -68,16 +68,27 @@ export const directPhoto = (r) =>
 
 export function normalizeRows(data) {
   if (!Array.isArray(data)) throw Error("invalid data");
-  return data.map((r) => ({
+  return data.map((r, i) => ({
     ...r,
+    /* 界面以 id 做选中/标记键（Space 版是数据库 id，静态版用行序） */
+    id: r.id ?? i,
     area: r.area ?? "",
     cuisine: r.cuisine ?? "",
     signature: r.signature ?? "",
     description: r.description ?? "",
     address: r.address ?? "",
     mentions: r.mentions ?? 1,
+    lat: Number.isFinite(r.lat) ? r.lat : null,
+    lng: Number.isFinite(r.lng) ? r.lng : null,
     sources: Array.isArray(r.sources) ? r.sources : [],
-    recommenders: Array.isArray(r.recommenders) ? r.recommenders : [],
+    recommenders: (Array.isArray(r.recommenders) ? r.recommenders : []).map((rec) => ({
+      name: rec.name ?? "",
+      username: rec.username ?? "",
+      text: rec.text ?? "",
+      source: rec.source ?? "",
+      via: rec.via ?? "post",
+      likes: rec.likes ?? 0,
+    })),
   }));
 }
 
